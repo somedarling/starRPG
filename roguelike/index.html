@@ -4,7 +4,11 @@
 .actions button{min-height:44px}.controls button{touch-action:manipulation}.choices.directions{grid-template-columns:repeat(3,minmax(0,1fr))}
 .choices.directions button{min-height:48px}.choices.directions button:nth-child(5){grid-column:3}.choices.directions button:last-child{grid-column:1/-1}
 @media(max-width:430px){main{padding:8px 8px 22px}.panel{padding:8px}.status{margin:6px 0}.controls{grid-template-columns:repeat(3,64px);margin:4px auto}.equip{padding:4px;margin-bottom:4px}.actions{margin-top:6px}}
-</style></head><body><main><h1>✦ ミントと星屑の迷宮 ✦</h1><p class="sub">星屑旅団の剣士ミントと、ちいさな星空ローグライク</p><section class="panel"><div class="stats"><span>階層 <strong id="floor">1</strong></span><span>星屑 <strong id="stars">0</strong> ✦</span><span>HP <strong id="health">12/12</strong></span><span>攻撃 <strong id="atk">3</strong> / 防御 <strong id="def">0</strong></span><span>満腹 <strong id="food">100/100</strong></span></div><div class="hp"><div id="hpbar" style="width:100%"></div></div><div class="hp foodbar"><div id="foodbar" style="width:100%"></div></div><div id="equip" class="equip"></div><div id="conditions" class="equip">状態：正常</div><div id="board" class="board" role="grid" aria-label="ダンジョンの13かける13マス"></div><div class="status" id="status" aria-live="polite">ミント「星屑を集めに行こう！」</div><div class="controls" aria-label="移動"><span class="blank"></span><button data-dir="up" aria-label="上へ">▲</button><span class="blank"></span><button data-dir="left" aria-label="左へ">◀</button><button data-dir="wait" aria-label="一ターン待つ">・</button><button data-dir="right" aria-label="右へ">▶</button><span class="blank"></span><button data-dir="down" aria-label="下へ">▼</button><span class="blank"></span></div><div class="actions"><button id="bag" class="primary">🎒 持ち物</button><button id="gear">⚔️ 装備</button><button id="home">🏠 旅団の拠点・工房</button><button id="restart">最初から</button></div><p class="help">🧑‍🎤 ミント　🟢🦇🍄🦉🪨 敵　✦ 星屑　🍬 回復　🍞 食料　🎁 装備　🚪 階段<br>敵に向かって進むと攻撃。🎒 持ち物からパンや道具を使い、巻物を読む・道具を投げる操作ができる。槍装備時は敵をタップすると離れた敵も攻撃できる。行動で満腹度が1減る。毒は毎ターンダメージ、眠りは行動不能。腐ったパンにはご用心！装備と強化巻物は倒れても倉庫に残る！ 槍は正面2マスか斜め隣へ攻撃。届く敵をタップ！ ボスを倒して迷宮を踏破しよう！<br>PCは <span class="key">矢印</span> / <span class="key">WASD</span>、スマホは方向ボタンで操作。PCでは I キーで持ち物を開ける。</p></section><footer>1ファイル完結・通信不要・装備・強化値・巻物はこの端末に保存されます</footer></main><div id="overlay" class="modalbg hidden"><div class="modal"><div id="modalbody"></div><div class="choices" id="choices"></div></div></div><script>
+.tap-tile{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.mint-portrait{width:100%;height:100%;object-fit:cover;position:absolute;inset:0;border-radius:3px;pointer-events:none}
+.tile.player{isolation:isolate}
+.tile.player::after{content:'';position:absolute;inset:0;border:2px solid #9bffe3;border-radius:3px;pointer-events:none}
+</style></head><body><main><h1>✦ ミントと星屑の迷宮 ✦</h1><p class="sub">星屑旅団の剣士ミントと、ちいさな星空ローグライク</p><section class="panel"><div class="stats"><span>階層 <strong id="floor">1</strong></span><span>星屑 <strong id="stars">0</strong> ✦</span><span>HP <strong id="health">12/12</strong></span><span>攻撃 <strong id="atk">3</strong> / 防御 <strong id="def">0</strong></span><span>満腹 <strong id="food">100/100</strong></span></div><div class="hp"><div id="hpbar" style="width:100%"></div></div><div class="hp foodbar"><div id="foodbar" style="width:100%"></div></div><div id="equip" class="equip"></div><div id="conditions" class="equip">状態：正常</div><div id="board" class="board" role="grid" aria-label="ダンジョンの13かける13マス"></div><div class="status" id="status" aria-live="polite">ミント「星屑を集めに行こう！」</div><div class="controls" aria-label="移動"><span class="blank"></span><button data-dir="up" aria-label="上へ">▲</button><span class="blank"></span><button data-dir="left" aria-label="左へ">◀</button><button data-dir="wait" aria-label="一ターン待つ">・</button><button data-dir="right" aria-label="右へ">▶</button><span class="blank"></span><button data-dir="down" aria-label="下へ">▼</button><span class="blank"></span></div><div class="actions"><button id="bag" class="primary">🎒 持ち物</button><button id="gear">⚔️ 装備</button><button id="home">🏠 旅団の拠点・工房</button><button id="restart">最初から</button></div><p class="help">ミント（キャラクター画像）　🟢🦇🍄🦉🪨 敵　✦ 星屑　🍬 回復　🍞 食料　🎁 装備　🚪 階段<br>敵に向かって進むと攻撃。🎒 持ち物からパンや道具を使い、巻物を読む・道具を投げる操作ができる。槍装備時は敵をタップすると離れた敵も攻撃できる。行動で満腹度が1減る。毒は毎ターンダメージ、眠りは行動不能。腐ったパンにはご用心！装備と強化巻物は倒れても倉庫に残る！ 槍は正面2マスか斜め隣へ攻撃。届く敵をタップ！ ボスを倒して迷宮を踏破しよう！<br>PCは <span class="key">矢印</span> / <span class="key">WASD</span>、スマホは方向ボタンか、明るい床・敵をタップして操作。遠い床も1回のタップで1マスずつ進む。PCでは I キーで持ち物を開ける。</p></section><footer>1ファイル完結・通信不要・装備・強化値・巻物はこの端末に保存されます</footer></main><div id="overlay" class="modalbg hidden"><div class="modal"><div id="modalbody"></div><div class="choices" id="choices"></div></div></div><script>
 (()=>{'use strict';
 const N=13,DUNGEONS=[{name:"星降る森",floors:5,boss:"星喰いの大狼",icon:"🌿"},{name:"月影の洞窟",floors:8,boss:"月蝕の巨人",icon:"🌙"},{name:"流星の遺跡",floors:10,boss:"彗星の守護者",icon:"💫"},{name:"星の果ての迷宮",floors:15,boss:"虚空の星竜",icon:"🌌"}],TOTAL=5,$=id=>document.getElementById(id),boardEl=$('board'),rnd=n=>Math.floor(Math.random()*n),key=(x,y)=>y*N+x,xy=k=>[k%N,Math.floor(k/N)],dirs=[[0,-1],[1,0],[0,1],[-1,0]],distance=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y),SAVE='mint-labyrinth-v7-gear',BEST='mint-labyrinth-v4-best';
 const ITEMS=[
@@ -114,11 +118,16 @@ function generate(f,d){
   for(let i=5+rnd(4);i>0;i--)spawn(houseRoom);
   for(const type of ['gear','scroll','herb',...Array.from({length:rnd(3)},()=>rnd(2)?'goodHerb':'meteor')])place(type,houseRoom);
  }
- for(let i=0;i<2+Math.floor(f/3)+d;i++)spawn(undefined,false,houseRoom);
+ const enemyCount=4+Math.floor((f-1)/4)+d;
+ for(const room of [1,2,3])if(room!==houseRoom)spawn(room);
+ for(let i=3-Number(houseRoom>=0);i<enemyCount;i++)spawn(undefined,false,houseRoom);
  const supplies=Object.keys(SUPPLIES).filter(id=>!['potion','bread','feast','rotten','rareBread'].includes(id));
- for(const type of ['star','star','star','star','potion','herb','bread','feast','rotten','gear',
-  supplies[rnd(supplies.length)],supplies[rnd(supplies.length)],supplies[rnd(supplies.length)]])place(type);
- if(rnd(100)<65)place('scroll');
+ // Keep a food and healing pickup on each floor, with fewer optional finds.
+ place('star');place('star');place(rnd(3)?'potion':'herb');place(rnd(10)===0?'feast':'bread');
+ place(supplies[rnd(supplies.length)]);
+ if(f===1||bossFloor||rnd(100)<40)place('gear');
+ if(bossFloor||rnd(100)<45)place('scroll');
+ if(d>0&&rnd(100)<18)place('rotten');
  if(rnd(100)<8)place('rareBread');
  if(rnd(100)<12)place('pack');
  if(!bossFloor){
@@ -129,11 +138,42 @@ function generate(f,d){
  }
  return {grid,roomAt,rooms,contents,enemies,exit,seen:new Set(),player,houseRoom,houseSeen:false,stock:supplies[rnd(supplies.length)]};
 }
-function showVisible(){const {player,seen}=S.map;for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(Math.max(Math.abs(player.x-x),Math.abs(player.y-y))<=2)seen.add(key(x,y))}
+function sameRoom(a,b){
+ const room=S.map.roomAt[key(a.x,a.y)];
+ return room>=0&&room===S.map.roomAt[key(b.x,b.y)];
+}
+function isVisible(x,y){
+ const p=S.map.player;
+ return sameRoom(p,{x,y})||Math.max(Math.abs(p.x-x),Math.abs(p.y-y))<=2;
+}
+function showVisible(){
+ for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(isVisible(x,y))S.map.seen.add(key(x,y));
+}
+function firstStep(from,target,canEnter){
+ const start=key(from.x,from.y),end=key(target.x,target.y);
+ if(start===end)return null;
+ const queue=[start],previous=new Map([[start,start]]);
+ for(let i=0;i<queue.length;i++){
+  const current=queue[i];
+  for(const next of near(...xy(current))){
+   const position=key(next.x,next.y);
+   if(previous.has(position)||!canEnter(next))continue;
+   previous.set(position,current);
+   if(position===end){
+    let first=end;
+    while(previous.get(first)!==start)first=previous.get(first);
+    const [x,y]=xy(first);
+    return {x,y};
+   }
+   queue.push(position);
+  }
+ }
+ return null;
+}
 function render(){if(!S)return;showVisible();$('floor').textContent=S.floor+' / '+currentDungeon().floors+'階';$('stars').textContent=S.stars;$('health').textContent=`${Math.max(0,S.hp)}/${S.maxHp}`;$('atk').textContent=attack();$('def').textContent=defense();$('food').textContent=`${S.food}/${S.maxFood}`;$('conditions').textContent=`状態：${S.poison>0?'☠️ 毒 残り'+S.poison+'ターン':'正常'}${S.sleep>0?' ／ 💤 眠り 残り'+S.sleep+'ターン':''}${S.guardPoison?' ／ 毒予防 '+S.guardPoison:''}${S.guardSleep?' ／ 眠り予防 '+S.guardSleep:''}`;$('hpbar').style.width=`${Math.max(0,100*S.hp/S.maxHp)}%`;$('foodbar').style.width=`${100*S.food/S.maxFood}%`;
 $('bag').textContent='🎒 持ち物 '+usedSlots()+'/'+S.capacity;
 $('equip').textContent=['sword','shield','charm'].map(slot=>labelGear(G.equipped[slot])).join(' ／ ')+` ／ 巻物：武器${G.scrolls.weapon}・盾${G.scrolls.shield}`;
-boardEl.innerHTML='';for(let y=0;y<N;y++)for(let x=0;x<N;x++){let k=key(x,y),t=document.createElement('div');t.className='tile';t.setAttribute('role','gridcell');let seen=S.map.seen.has(k),visible=Math.max(Math.abs(S.map.player.x-x),Math.abs(S.map.player.y-y))<=2;if(!seen)t.classList.add('unseen');else if(S.map.grid[k]){t.classList.add('wall');t.textContent=visible?'◆':''}else{t.classList.add(visible?'floor':'dark');let c=S.map.contents[k];if(visible){if(S.map.player.x===x&&S.map.player.y===y){t.classList.add('player');t.textContent='🧑‍🎤';t.setAttribute('aria-label','ミント')}else if(S.map.enemies.some(e=>e.x===x&&e.y===y)){let e=S.map.enemies.find(e=>e.x===x&&e.y===y);t.textContent=e.icon;t.title=e.name;t.setAttribute('aria-label',e.name+'。タップして攻撃');t.classList.add('enemy');t.dataset.x=x;t.dataset.y=y;t.tabIndex=0}else if(c){const [icon,label]=tileInfo(c);t.textContent=icon;t.title=label;t.setAttribute('aria-label',label)}}else if(c==='exit')t.textContent='◦'}boardEl.appendChild(t)}}
+boardEl.innerHTML='';for(let y=0;y<N;y++)for(let x=0;x<N;x++){let k=key(x,y),t=document.createElement('div');t.className='tile';t.setAttribute('role','gridcell');let seen=S.map.seen.has(k),visible=isVisible(x,y);if(!seen)t.classList.add('unseen');else if(S.map.grid[k]){t.classList.add('wall');t.textContent=visible?'◆':''}else{t.classList.add(visible?'floor':'dark');let c=S.map.contents[k];if(visible){t.classList.add('tap-tile');t.dataset.x=x;t.dataset.y=y;if(S.map.player.x===x&&S.map.player.y===y){t.classList.add('player');const mint=document.createElement('img');mint.className='mint-portrait';mint.src='./mint.jpg';mint.alt='';mint.draggable=false;t.appendChild(mint);t.setAttribute('aria-label','ミント')}else if(S.map.enemies.some(e=>e.x===x&&e.y===y)){let e=S.map.enemies.find(e=>e.x===x&&e.y===y);t.textContent=e.icon;t.title=e.name;t.setAttribute('aria-label',e.name+'。タップして攻撃');t.classList.add('enemy');t.dataset.x=x;t.dataset.y=y;t.tabIndex=0}else if(c){const [icon,label]=tileInfo(c);t.textContent=icon;t.title=label;t.setAttribute('aria-label',label)}}else if(c==='exit')t.textContent='◦'}boardEl.appendChild(t)}}
 function modal(title,description,buttons){locked=true;$('choices').classList.remove('directions');$('overlay').classList.remove('hidden');$('modalbody').replaceChildren();let h=document.createElement('h2');h.textContent=title;let p=document.createElement('p');p.innerHTML=description;$('modalbody').append(h,p);$('choices').replaceChildren();for(const b of buttons){let el=document.createElement('button');el.textContent=b.text;el.className=b.primary?'primary':'';el.onclick=()=>{$('overlay').classList.add('hidden');locked=false;b.action?.()};$('choices').appendChild(el)}}
 function newRun(d=0){S={dungeon:d,floor:1,hp:12,maxHp:12,bonusAtk:0,bag:{potion:1,bread:1},capacity:30,food:100,maxFood:100,guardPoison:0,guardSleep:0,ended:false,poison:0,sleep:0,sleepImmune:0,stars:0,turn:0,map:generate(1,d)};locked=false;$('overlay').classList.add('hidden');setStatus('ミント「'+currentDungeon().name+'へ出発だよ！」');render()}
 function endGame(win){if(S.ended)return;S.ended=true;let best=0;try{best=Number(localStorage.getItem(BEST))||0;if(S.stars>best)localStorage.setItem(BEST,S.stars)}catch(e){}
@@ -157,8 +197,13 @@ if(e.boss&&dist<=2&&rnd(100)<35){e.windup=true;effects.push('⚠️ '+e.name+'�
 if(dist===1){let hit=Math.max(1,e.damage-defense());if(byId(G.equipped.shield)?.guard&&rnd(100)<15)hit=0;S.hp-=hit;damage+=hit;
 if(e.trait==='poison'&&rnd(100)<25){if(poisonProtected())effects.push('装飾品が毒を防いだ！');else{S.poison=Math.max(S.poison,4);effects.push('毒を受けた！')}}
 if(e.trait==='sleep'&&S.sleepImmune===0&&rnd(100)<18){if(S.guardSleep>0||byId(G.equipped.charm)?.effect==='sleep')effects.push('耳飾りが眠りを防いだ！');else{S.sleep=Math.max(S.sleep,1+rnd(2));effects.push('眠ってしまった！')}}continue}
-if(dist>4)continue;if(e.kind==='golem'&&S.turn%2===1)continue;
-let moves=near(e.x,e.y).filter(v=>!S.map.grid[key(v.x,v.y)]&&!(v.x===p.x&&v.y===p.y)&&!S.map.enemies.some(o=>o!==e&&o.x===v.x&&o.y===v.y));moves.sort((a,b)=>distance(a,p)-distance(b,p));if(moves.length&&distance(moves[0],p)<dist&&rnd(100)<(e.kind==='bat'?95:75)){e.x=moves[0].x;e.y=moves[0].y}
+if(dist>5&&!sameRoom(e,p))continue;if(e.kind==='golem'&&S.turn%2===1)continue;
+const next=firstStep(e,p,v=>{
+ const tile=S.map.contents[key(v.x,v.y)];
+ return clearLine(v.x,v.y)&&!enemyAt(v.x,v.y)&&
+  (distance(v,p)===0||(!['cat','merchant','researcher','vault'].includes(tile)&&distance(v,p)<=6));
+});
+if(next&&rnd(100)<(e.kind==='bat'?95:82))Object.assign(e,next);
 }return {damage,effects}}
 function tick(msg){
  if(S.ended)return;
@@ -205,15 +250,30 @@ function attackAt(x,y){
  if(!canStrike(enemy)){setStatus(isSpear()?'槍の間合いの外、または壁に遮られている！':'剣は上下左右の隣にしか届かない！');return}
  strike(enemy);
 }
-boardEl.addEventListener('click',event=>{const tile=event.target.closest('.enemy');if(tile)attackAt(Number(tile.dataset.x),Number(tile.dataset.y))});
+function tapAt(x,y){
+ if(!S||locked||S.ended||!clearLine(x,y)||!isVisible(x,y))return;
+ const p=S.map.player,target={x,y};
+ if(enemyAt(x,y)){attackAt(x,y);return}
+ if(distance(p,target)===1){step(x-p.x,y-p.y,false);return}
+ const next=firstStep(p,target,v=>{
+  const type=S.map.contents[key(v.x,v.y)];
+  const fixture=['exit','cat','merchant','researcher','vault'].includes(type);
+  return clearLine(v.x,v.y)&&isVisible(v.x,v.y)&&!enemyAt(v.x,v.y)&&(!fixture||distance(v,target)===0);
+ });
+ if(next)step(next.x-p.x,next.y-p.y,false);
+}
+boardEl.addEventListener('click',event=>{
+ const tile=event.target.closest('.tap-tile');
+ if(tile)tapAt(Number(tile.dataset.x),Number(tile.dataset.y));
+});
 boardEl.addEventListener('keydown',event=>{if((event.key==='Enter'||event.key===' ')&&event.target.matches('.enemy')){event.preventDefault();attackAt(Number(event.target.dataset.x),Number(event.target.dataset.y))}});
-function step(dx,dy){
+function step(dx,dy,autoSpear=true){
  if(!S||locked||S.ended||loseTurnToSleep())return;
  const p=S.map.player,x=p.x+dx,y=p.y+dy;
  if(!clearLine(x,y)){setStatus('ミント「この先は通れないみたい」');return}
  const adjacentEnemy=enemyAt(x,y),far=enemyAt(x+dx,y+dy);
  if(adjacentEnemy){strike(adjacentEnemy);return}
- if(isSpear()&&far&&canStrike(far)){strike(far);return}
+ if(autoSpear&&isSpear()&&far&&canStrike(far)){strike(far);return}
  const position=key(x,y),item=S.map.contents[position];
  if(item==='exit'){nextFloor();return}
  if(['cat','merchant','researcher','vault'].includes(item)){tradeAt(item,position);return}

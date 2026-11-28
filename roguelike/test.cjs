@@ -36,6 +36,13 @@ for(let iteration=0;iteration<90;iteration++){
   assert.equal(new Set(m.enemies.map(e=>key(e.x,e.y))).size,m.enemies.length);
   assert.ok(m.enemies.every(e=>!m.contents[key(e.x,e.y)]));
   assert.equal(m.enemies.filter(e=>e.boss).length,Number(f===DUNGEONS[d].floors));
+  if(m.houseRoom<0){
+   assert.equal(m.enemies.filter(e=>!e.boss).length,4+Math.floor((f-1)/4)+d);
+   const items=Object.values(m.contents);
+   assert.ok(items.includes('bread')||items.includes('feast'));
+   assert.ok(items.includes('potion')||items.includes('herb'));
+   assert.ok(items.filter(id=>SUPPLIES[id]||['star','gear','scroll','pack'].includes(id)).length<=10);
+  }
   if(m.houseRoom>=0){
    houses++;
    const inRoom=(x,y)=>m.roomAt[key(x,y)]===m.houseRoom;
@@ -48,7 +55,14 @@ for(let iteration=0;iteration<90;iteration++){
 assert.ok(houses>0);
 click('出発');click('星降る森');assert.equal($('board').children.length,169);
 function arena(){return {grid:Array(N*N).fill(0),roomAt:Array(N*N).fill(0),rooms:[{tiles:[key(1,1),key(3,3),key(4,4),key(4,5),key(5,5)]}],contents:{},enemies:[],seen:new Set(),player:{x:1,y:1},houseRoom:-1,stock:'herb'}}
-S.map=arena();S.capacity=1;S.bag={herb:4};
+S.map=arena();G.owned.push('spear0');G.equipped.sword='spear0';
+const visibleEnemy=createEnemy('slime',3,1,1,0);S.map.enemies=[visibleEnemy];
+tapAt(2,1);assert.equal(S.map.player.x,2);assert.equal(visibleEnemy.hp,visibleEnemy.maxHp);
+tapAt(3,1);assert.equal(S.map.enemies.length,0);
+S.map.grid[key(3,1)]=1;const moveTurn=S.turn;
+tapAt(4,1);assert.equal(S.turn,moveTurn+1);assert.equal(Math.abs(S.map.player.y-1),1);
+S.map.roomAt.fill(-1);const blindTurn=S.turn;tapAt(8,8);assert.equal(S.turn,blindTurn);
+newRun();S.map=arena();S.capacity=1;S.bag={herb:4};
 assert.equal(addItem('herb'),true);assert.equal(addItem('herb'),false);assert.equal(addItem('bread'),false);
 S.capacity=30;S.bag={herb:2,rotten:1,sleepScroll:1,meteor:1,rareBread:1};
 const enemy=createEnemy('golem',3,1,1,0);enemy.hp=1;S.map.enemies=[enemy];
@@ -79,4 +93,4 @@ vm.runInNewContext(script.replace('})();',tests+'})();'),env);
 const old=stored.get('mint-labyrinth-v6-gear');stored.delete('mint-labyrinth-v7-gear');
 vm.runInNewContext(script.replace('})();',`assert.equal(G.scrolls.weapon,6);assert.equal(G.unlocked,2);assert.equal(G.trade.coin,0);})();`),env);
 assert.equal(stored.get('mint-labyrinth-v6-gear'),old);
-console.log('PASS: 360 generated floors, bosses/monster houses, controls, items/throwing, trades, forge, unlock, game over and v6 migration');
+console.log('PASS: 360 generated floors, bosses/monster houses, loot and enemies, tap movement and controls, items/throwing, trades, forge, unlock, game over and v6 migration');
