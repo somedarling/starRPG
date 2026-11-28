@@ -21,7 +21,7 @@ const script=html.split('<script>')[1].split('</script>')[0];
 const tests=`
 const click=text=>[...$('choices').children].find(button=>button.textContent.includes(text)).onclick();
 let houses=0;
-for(let iteration=0;iteration<90;iteration++){
+for(let iteration=0;iteration<450;iteration++){
  for(let d=0;d<DUNGEONS.length;d++){
   const f=iteration%DUNGEONS[d].floors+1,m=generate(f,d);
   assert.equal(m.rooms.length,4);
@@ -33,6 +33,20 @@ for(let iteration=0;iteration<90;iteration++){
   }
   assert.equal(visited.size,m.grid.filter(v=>!v).length);
   assert.ok(visited.has(m.exit));
+  const fixtures=new Set(Object.keys(m.contents).map(Number).filter(k=>FIXTURES.has(m.contents[k])));
+  const unblocked=reachableFloor(m.grid,start,fixtures);
+  assert.equal(unblocked.size,visited.size-fixtures.size);
+  assert.ok(unblocked.has(m.exit));
+  for(const keyOfFixture of fixtures){
+   const neighbors=near(...xy(keyOfFixture));
+   assert.ok(neighbors.some(v=>m.grid[key(v.x,v.y)]));
+   assert.ok(!neighbors.some(v=>!m.grid[key(v.x,v.y)]&&m.roomAt[key(v.x,v.y)]!==m.roomAt[keyOfFixture]));
+   assert.ok(neighbors.some(v=>unblocked.has(key(v.x,v.y))));
+  }
+  if(f!==DUNGEONS[d].floors){
+   const expected={1:'cat',2:'merchant',3:'researcher',0:'vault'}[f%4];
+   assert.ok(Object.values(m.contents).includes(expected),expected+' is available');
+  }
   assert.equal(new Set(m.enemies.map(e=>key(e.x,e.y))).size,m.enemies.length);
   assert.ok(m.enemies.every(e=>!m.contents[key(e.x,e.y)]));
   assert.equal(m.enemies.filter(e=>e.boss).length,Number(f===DUNGEONS[d].floors));
@@ -54,7 +68,7 @@ for(let iteration=0;iteration<90;iteration++){
 }
 assert.ok(houses>0);
 click('出発');click('星降る森');assert.equal($('board').children.length,169);
-function arena(){return {grid:Array(N*N).fill(0),roomAt:Array(N*N).fill(0),rooms:[{tiles:[key(1,1),key(3,3),key(4,4),key(4,5),key(5,5)]}],contents:{},enemies:[],seen:new Set(),player:{x:1,y:1},houseRoom:-1,stock:'herb'}}
+function arena(){return {grid:Array.from({length:N*N},(_,i)=>Number(i===key(5,4))),roomAt:Array(N*N).fill(0),rooms:[{tiles:[key(1,1),key(3,3),key(4,4),key(4,5),key(5,5)]}],contents:{},enemies:[],seen:new Set(),player:{x:1,y:1},houseRoom:-1,stock:'herb'}}
 S.map=arena();G.owned.push('spear0');G.equipped.sword='spear0';
 const visibleEnemy=createEnemy('slime',3,1,1,0);S.map.enemies=[visibleEnemy];
 tapAt(2,1);assert.equal(S.map.player.x,2);assert.equal(visibleEnemy.hp,visibleEnemy.maxHp);
@@ -72,7 +86,10 @@ throwItem('herb',0,1);assert.equal(S.map.contents[key(1,6)],'herb');
 useItem('sleepScroll');assert.ok(enemy.sleep>0);
 useItem('meteor');assert.equal(S.map.enemies.length,0);
 useItem('rareBread');assert.equal(S.maxFood,110);
-S.map.contents[key(2,1)]='cat';G.trade.niboshi=1;step(1,0);click('交換する');assert.equal(G.trade.coin,1);
+S.map.contents[key(2,1)]='cat';
+const beforeChat=S.turn;tapAt(2,1);assert.equal(S.turn,beforeChat);assert.equal(S.map.player.x,1);
+click('通り抜ける');assert.equal(S.map.player.x,2);assert.equal(S.map.contents[key(2,1)],'cat');
+step(-1,0);G.trade.niboshi=1;tapAt(2,1);click('交換する');assert.equal(G.trade.coin,1);
 S.map.contents[key(2,1)]='merchant';step(1,0);click('交換する');assert.equal(G.trade.coin,0);assert.equal(S.bag.herb,1);
 S.map.contents[key(2,1)]='researcher';G.trade.stone=1;step(1,0);click('交換する');assert.equal(G.trade.starKey,1);
 S.map.contents[key(2,1)]='vault';step(1,0);click('鍵を使う');assert.equal(G.trade.starKey,0);assert.equal(Object.values(S.map.contents).filter(v=>['rareGear','scroll','greatHerb'].includes(v)).length,3);
@@ -93,4 +110,4 @@ vm.runInNewContext(script.replace('})();',tests+'})();'),env);
 const old=stored.get('mint-labyrinth-v6-gear');stored.delete('mint-labyrinth-v7-gear');
 vm.runInNewContext(script.replace('})();',`assert.equal(G.scrolls.weapon,6);assert.equal(G.unlocked,2);assert.equal(G.trade.coin,0);})();`),env);
 assert.equal(stored.get('mint-labyrinth-v6-gear'),old);
-console.log('PASS: 360 generated floors, bosses/monster houses, loot and enemies, tap movement and controls, items/throwing, trades, forge, unlock, game over and v6 migration');
+console.log('PASS: 1,800 generated floors and passable NPC/chest placement, bosses/monster houses, loot and enemies, tap movement and controls, items/throwing, trades, forge, unlock, game over and v6 migration');
