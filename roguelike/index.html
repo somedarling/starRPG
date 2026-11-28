@@ -95,6 +95,12 @@ function shuffle(a){for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[
 const ENEMY_TYPES={slime:{name:'星屑スライム',icon:'🟢',hp:3,damage:1},bat:{name:'月影コウモリ',icon:'🦇',hp:2,damage:1},mushroom:{name:'毒胞子キノコ',icon:'🍄',hp:5,damage:1,trait:'poison'},owl:{name:'夢見フクロウ',icon:'🦉',hp:4,damage:1,trait:'sleep'},golem:{name:'隕石ゴーレム',icon:'🪨',hp:10,damage:3}};
 function enemyPool(d,f){if(d===0)return f<2?['slime']:f<3?['slime','bat']:['slime','bat','mushroom'];if(d===1)return ['bat','mushroom','slime','golem'];if(d===2)return ['bat','owl','mushroom','golem'];return ['owl','golem','bat','mushroom','slime']}
 function createEnemy(kind,x,y,f,d,boss=false){if(boss)return{x,y,kind:'boss',name:DUNGEONS[d].boss,icon:['🐺','🌘','🛡️','🐉'][d],hp:20+d*15,maxHp:20+d*15,damage:3+d*2,trait:d===1?'poison':d>=2?'sleep':null,boss:true,windup:false};let t=ENEMY_TYPES[kind];return{x,y,kind,name:t.name,icon:t.icon,hp:t.hp+Math.floor(f/3)+d*2,maxHp:t.hp+Math.floor(f/3)+d*2,damage:t.damage+Math.floor(d/2),trait:t.trait||null}}
+const AIM_DIRECTIONS=[[-1,-1,'↖'],[0,-1,'↑'],[1,-1,'↗'],[-1,0,'←'],[1,0,'→'],[-1,1,'↙'],[0,1,'↓'],[1,1,'↘']];
+const SCROLL_RANGE=2;
+function facingArrow(){
+ const [dx,dy]=S.facing;
+ return AIM_DIRECTIONS.find(([x,y])=>x===dx&&y===dy)?.[2]||'↓';
+}
 const SUPPLIES={
  potion:{name:'星のあめ',icon:'🍬',heal:6},herb:{name:'薬草',icon:'🌿',heal:20},
  goodHerb:{name:'良い薬草',icon:'🌿',heal:50},greatHerb:{name:'すごい薬草',icon:'🌿',heal:100},
@@ -276,13 +282,13 @@ function boardOrigin(map){
  }
  return camera;
 }
-function render(){if(!S)return;showVisible();$('region').textContent=currentDungeon().name;$('coins').textContent=G.trade.coin;$('floor').textContent=S.floor+' / '+currentDungeon().floors+'階';$('stars').textContent=S.stars;$('health').textContent=`${Math.max(0,S.hp)}/${S.maxHp}`;$('atk').textContent=attack();$('def').textContent=defense();$('food').textContent=`${S.food}/${S.maxFood}`;$('conditions').textContent=`状態：${S.poison>0?'☠️ 毒 残り'+S.poison+'ターン':'正常'}${S.sleep>0?' ／ 💤 眠り 残り'+S.sleep+'ターン':''}${S.guardPoison?' ／ 毒予防 '+S.guardPoison:''}${S.guardSleep?' ／ 眠り予防 '+S.guardSleep:''}`;$('hpbar').style.width=`${Math.max(0,100*S.hp/S.maxHp)}%`;$('foodbar').style.width=`${100*S.food/S.maxFood}%`;
+function render(){if(!S)return;showVisible();$('region').textContent=currentDungeon().name;$('coins').textContent=G.trade.coin;$('floor').textContent=S.floor+' / '+currentDungeon().floors+'階 · 向き '+facingArrow();$('stars').textContent=S.stars;$('health').textContent=`${Math.max(0,S.hp)}/${S.maxHp}`;$('atk').textContent=attack();$('def').textContent=defense();$('food').textContent=`${S.food}/${S.maxFood}`;$('conditions').textContent=`状態：${S.poison>0?'☠️ 毒 残り'+S.poison+'ターン':'正常'}${S.sleep>0?' ／ 💤 眠り 残り'+S.sleep+'ターン':''}${S.guardPoison?' ／ 毒予防 '+S.guardPoison:''}${S.guardSleep?' ／ 眠り予防 '+S.guardSleep:''}`;$('hpbar').style.width=`${Math.max(0,100*S.hp/S.maxHp)}%`;$('foodbar').style.width=`${100*S.food/S.maxFood}%`;
 $('bag').textContent='🎒 持ち物 '+usedSlots()+'/'+S.capacity;
 $('equip').textContent=['sword','shield','charm'].map(slot=>labelGear(equipped(slot))+(S.fieldEquip[slot]?'（未保管）':'')).join(' ／ ')+` ／ 巻物：武器${G.scrolls.weapon}・盾${G.scrolls.shield}`;
 const origin=boardOrigin(S.map);
 boardEl.innerHTML='';for(let y=origin.y;y<origin.y+VIEW;y++)for(let x=origin.x;x<origin.x+VIEW;x++){let k=key(x,y),t=document.createElement('div');t.className='tile';t.setAttribute('role','gridcell');let seen=S.map.seen.has(k),visible=isVisible(x,y);if(!seen)t.classList.add('unseen');else if(S.map.grid[k]){t.classList.add('wall');t.textContent=visible?'◆':''}else{t.classList.add(visible?'floor':'dark');let c=S.map.contents[k];if(visible){t.classList.add('tap-tile');t.dataset.x=x;t.dataset.y=y;if(S.map.player.x===x&&S.map.player.y===y){t.classList.add('player');const mint=document.createElement('img');mint.className='mint-portrait';mint.src='./mint.jpg';mint.alt='';mint.draggable=false;t.appendChild(mint);t.setAttribute('aria-label','ミント。タップして1ターン待機');t.title='1ターン待機'}else if(S.map.enemies.some(e=>e.x===x&&e.y===y)){let e=S.map.enemies.find(e=>e.x===x&&e.y===y);t.appendChild(sprite(e.boss?8+S.dungeon:SPRITES[e.kind]));t.title=e.name;t.setAttribute('aria-label',e.name+'。タップして攻撃');t.classList.add('enemy');t.dataset.x=x;t.dataset.y=y;t.tabIndex=0}else if(c){const [icon,label]=tileInfo(c);if(SPRITES[c]!==undefined)t.appendChild(sprite(SPRITES[c]));else t.textContent=icon;t.title=label;t.setAttribute('aria-label',label)}}else if(c==='exit')t.textContent='◦'}boardEl.appendChild(t)}}
 function modal(title,description,buttons){locked=true;$('choices').classList.remove('directions');$('overlay').classList.remove('hidden');$('modalbody').replaceChildren();let h=document.createElement('h2');h.textContent=title;let p=document.createElement('p');p.innerHTML=description;$('modalbody').append(h,p);$('choices').replaceChildren();for(const b of buttons){let el=document.createElement('button');el.textContent=b.text;el.className=b.primary?'primary':'';el.onclick=()=>{$('overlay').classList.add('hidden');locked=false;b.action?.()};$('choices').appendChild(el)}}
-function newRun(d=0){S={dungeon:d,floor:1,hp:12,maxHp:12,bonusAtk:0,fieldGear:[],fieldEquip:{},bag:{potion:1,bread:1},capacity:30,food:100,maxFood:100,guardPoison:0,guardSleep:0,ended:false,poison:0,sleep:0,sleepImmune:0,stars:0,turn:0,map:generate(1,d)};locked=false;$('overlay').classList.add('hidden');setStatus('ミント「'+currentDungeon().name+'へ出発だよ！」');render()}
+function newRun(d=0){S={dungeon:d,floor:1,hp:12,maxHp:12,bonusAtk:0,fieldGear:[],fieldEquip:{},facing:[0,1],bag:{potion:1,bread:1},capacity:30,food:100,maxFood:100,guardPoison:0,guardSleep:0,ended:false,poison:0,sleep:0,sleepImmune:0,stars:0,turn:0,map:generate(1,d)};locked=false;$('overlay').classList.add('hidden');setStatus('ミント「'+currentDungeon().name+'へ出発だよ！」');render()}
 function endGame(win){
  if(S.ended)return;
  let extra='';
@@ -333,8 +339,8 @@ if(e.confused>0){
 const dist=distance(e,p);if(e.boss&&e.windup){e.windup=false;if((e.x===p.x||e.y===p.y)&&Array.from({length:Math.max(0,dist-1)},(_,i)=>clearLine(e.x+Math.sign(p.x-e.x)*(i+1),e.y+Math.sign(p.y-e.y)*(i+1))).every(Boolean)){let hit=Math.max(1,e.damage+3-defense());if(byId(equipped('shield'))?.guard&&rnd(100)<15)hit=0;S.hp-=hit;damage+=hit;effects.push(e.name+'の星光が炸裂！')}else effects.push(e.name+'の大技をかわした！');continue}
 if(e.boss&&dist<=2&&rnd(100)<35){e.windup=true;effects.push('⚠️ '+e.name+'が星の力をためている！');continue}
 if(dist===1){let hit=Math.max(1,e.damage-defense());if(byId(equipped('shield'))?.guard&&rnd(100)<15)hit=0;S.hp-=hit;damage+=hit;
-if(e.trait==='poison'&&rnd(100)<25){if(poisonProtected())effects.push('装飾品が毒を防いだ！');else{S.poison=Math.max(S.poison,4);effects.push('毒を受けた！')}}
-if(e.trait==='sleep'&&S.sleepImmune===0&&rnd(100)<18){if(S.guardSleep>0||byId(equipped('charm'))?.effect==='sleep')effects.push('耳飾りが眠りを防いだ！');else{S.sleep=Math.max(S.sleep,1+rnd(2));effects.push('眠ってしまった！')}}continue}
+if(e.trait==='poison'&&rnd(100)<25){if(poisonProtected())effects.push('装飾品が毒を防いだ！');else{S.poison=Math.max(S.poison,4);effects.push(e.name+'の攻撃でミントが毒を受けた！')}}
+if(e.trait==='sleep'&&S.sleepImmune===0&&rnd(100)<18){if(S.guardSleep>0||byId(equipped('charm'))?.effect==='sleep')effects.push('耳飾りが眠りを防いだ！');else{S.sleep=Math.max(S.sleep,1+rnd(2));effects.push(e.name+'の攻撃でミントが眠った！')}}continue}
 if(dist>5&&!sameRoom(e,p))continue;if(e.kind==='golem'&&S.turn%2===1)continue;
 const next=firstStep(e,p,v=>{
  const tile=S.map.contents[key(v.x,v.y)];
@@ -385,7 +391,9 @@ function attackAt(x,y){
  if(S.sleep>0){S.sleep--;if(S.sleep===0)S.sleepImmune=3;tick('ミントは眠っていて攻撃できない……');return}
  const enemy=S.map.enemies.find(e=>e.x===x&&e.y===y);
  if(!enemy)return;
- if(!canStrike(enemy)){setStatus(isSpear()?'槍の間合いの外、または壁に遮られている！':'剣は上下左右の隣にしか届かない！');return}
+ const p=S.map.player,dx=x-p.x,dy=y-p.y;
+ if(dx===0||dy===0||Math.abs(dx)===Math.abs(dy))S.facing=[Math.sign(dx),Math.sign(dy)];
+ if(!canStrike(enemy)){setStatus(isSpear()?'槍の間合いの外、または壁に遮られている！':'剣の間合いの外、または壁に遮られている！');render();return}
  strike(enemy);
 }
 function tapAt(x,y){
@@ -410,8 +418,9 @@ boardEl.addEventListener('click',event=>{
 boardEl.addEventListener('keydown',event=>{if((event.key==='Enter'||event.key===' ')&&event.target.matches('.enemy')){event.preventDefault();attackAt(Number(event.target.dataset.x),Number(event.target.dataset.y))}});
 function step(dx,dy,autoSpear=true){
  if(!S||locked||S.ended||loseTurnToSleep())return;
+ S.facing=[dx,dy];
  const p=S.map.player,x=p.x+dx,y=p.y+dy;
- if(!clearLine(x,y)){setStatus('ミント「この先は通れないみたい」');return}
+ if(!clearLine(x,y)){setStatus('ミント「この先は通れないみたい」');render();return}
  const adjacentEnemy=enemyAt(x,y),far=enemyAt(x+dx,y+dy);
  if(adjacentEnemy){strike(adjacentEnemy);return}
  if(autoSpear&&isSpear()&&far&&canStrike(far)){strike(far);return}
@@ -490,18 +499,32 @@ function affectEnemy(id,enemy,dx,dy){
  default:return '特別な効果はなかった。';
  }
 }
+function traceItem(dx,dy,range){
+ let {x,y}=S.map.player,landing,enemy;
+ for(let i=0;i<range&&canTravel(x,y,dx,dy);i++){
+  x+=dx;y+=dy;
+  enemy=enemyAt(x,y);if(enemy)break;
+  const position=key(x,y);
+  if(!S.map.contents[position])landing=position;
+ }
+ return {enemy,landing};
+}
 function useItem(id){
- if(!S.bag[id]||S.ended||loseTurnToSleep())return;
- const item=SUPPLIES[id],p=S.map.player;
+ if(!S.bag[id]||S.ended)return;
+ const item=SUPPLIES[id];
+ if(item.effect){
+  const [dx,dy]=S.facing;
+  const {enemy}=traceItem(dx,dy,SCROLL_RANGE);
+  if(!enemy){setStatus('向いている方向の2マス以内に届く敵がいない。巻物は使わなかった。');return}
+  if(loseTurnToSleep())return;
+  spendItem(id);
+  tick(item.name+'が'+enemy.name+'に効いた。'+affectEnemy(id,enemy,dx,dy));
+  return;
+ }
+ if(loseTurnToSleep())return;
  if(item.heal&&S.hp>=S.maxHp){setStatus('HPは満タン。道具は使わなかった。');return}
  if(item.food&&id!=='rareBread'&&S.food>=S.maxFood){setStatus('お腹はいっぱい。パンは食べなかった。');return}
- let msg=item.name+'を使った。';
- if(item.effect){
-  const room=S.map.roomAt[key(p.x,p.y)];
-  const targets=S.map.enemies.filter(e=>room>=0?S.map.roomAt[key(e.x,e.y)]===room:distance(e,p)<=1);
-  if(!targets.length){setStatus('範囲内に敵がいない。巻物は使わなかった。');return}
-  msg+=' '+targets.map(e=>affectEnemy(id,e,Math.sign(e.x-p.x),Math.sign(e.y-p.y))).join(' ');
- }else if(item.heal)S.hp=Math.min(S.maxHp,S.hp+item.heal);
+ if(item.heal)S.hp=Math.min(S.maxHp,S.hp+item.heal);
  else if(item.food){
   if(id==='rareBread')S.maxFood=Math.min(200,S.maxFood+10);
   S.food=Math.min(S.maxFood,S.food+item.food);
@@ -509,7 +532,7 @@ function useItem(id){
  }else if(id==='antidote')S.poison=0;
  else if(id==='sleepDrink')S.guardSleep=30;
  else if(id==='poisonDrink')S.guardPoison=30;
- spendItem(id);tick(msg);
+ spendItem(id);tick(item.name+'を使った。');
 }
 function poisonProtected(){return S.guardPoison>0||['poison','crown'].includes(byId(equipped('charm'))?.effect)}
 function canTravel(x,y,dx,dy){
@@ -517,32 +540,45 @@ function canTravel(x,y,dx,dy){
 }
 function throwItem(id,dx,dy){
  if(!S.bag[id]||S.ended||loseTurnToSleep())return;
- let {x,y}=S.map.player,landing,enemy;
- for(let i=0;i<5&&canTravel(x,y,dx,dy);i++){
-  x+=dx;y+=dy;
-  enemy=enemyAt(x,y);if(enemy)break;
-  const position=key(x,y);if(!S.map.contents[position])landing=position;
- }
- if(!enemy&&landing===undefined){setStatus('投げられる場所がない。道具は手元に残った。');return}
+ if(!(dx||dy))return;
+ const scroll=!!SUPPLIES[id].effect;
+ S.facing=[dx,dy];
+ const {enemy,landing}=traceItem(dx,dy,scroll?SCROLL_RANGE:5);
+ if(!enemy&&landing===undefined){setStatus('投げられる場所がない。道具は手元に残った。');render();return}
  spendItem(id);
- if(enemy){tick(enemy.name+'に命中。'+affectEnemy(id,enemy,dx,dy));return}
+ if(enemy){
+  if(scroll){
+   enemy.hp--;
+   tick(enemy.name+'に巻物が当たった。1ダメージ！'+(enemy.hp<=0?' '+kill(enemy):''));
+  }else tick(enemy.name+'に命中。'+affectEnemy(id,enemy,dx,dy));
+  return;
+ }
  S.map.contents[landing]=id;tick(SUPPLIES[id].name+'が落ちた。あとで拾い直せる。');
+}
+function chooseItemDirection(title,description,onPick,onBack){
+ modal(title,description,[
+  ...AIM_DIRECTIONS.map(([dx,dy,label])=>({text:label,action:()=>onPick(dx,dy)})),
+  {text:'道具に戻る',action:onBack}
+ ]);
+ $('choices').classList.add('directions');
+}
+function openItem(id){
+ const item=SUPPLIES[id],back=()=>openItem(id);
+ const actions=[{text:item.effect?'読む '+facingArrow():'使う',action:()=>useItem(id)}];
+ if(item.effect)actions.push({text:'読む向きを変える',action:()=>chooseItemDirection(
+  '読む向き','方向を選ぶだけではターンを使いません。',(dx,dy)=>{S.facing=[dx,dy];render();back()},back
+ )});
+ actions.push({text:'投げる方向を選ぶ',action:()=>chooseItemDirection('投げる方向',
+  item.effect?'最大2マス。敵に当てると1ダメージ。':'最大5マス。投げると1ターン進む。',
+  (dx,dy)=>throwItem(id,dx,dy),back
+ )},{text:'持ち物に戻る',action:openBag});
+ modal(item.name,item.effect?'向き '+facingArrow()+' ／ 壁に遮られない2マス先まで、最初の敵1体に効きます。':'',actions);
 }
 function openBag(){
  if(S.ended||locked)return;
- const buttons=Object.keys(S.bag).map(id=>({text:SUPPLIES[id].icon+' '+SUPPLIES[id].name+' ×'+S.bag[id],action:()=>{
-  modal(SUPPLIES[id].name,'',[
-   {text:'使う',action:()=>useItem(id)},
-   {text:'投げる方向を選ぶ',action:()=>{
-    const directions=[[-1,-1,'↖'],[0,-1,'↑'],[1,-1,'↗'],[-1,0,'←'],[1,0,'→'],[-1,1,'↙'],[0,1,'↓'],[1,1,'↘']];
-    modal('投げる方向','最大5マス。投げると1ターン進む。',[
-     ...directions.map(([dx,dy,label])=>({text:label,action:()=>throwItem(id,dx,dy)})),
-     {text:'持ち物に戻る',action:openBag}
-    ]);$('choices').classList.add('directions');
-   }},
-   {text:'持ち物に戻る',action:openBag}
-  ]);
- }}));
+ const buttons=Object.keys(S.bag).map(id=>({
+  text:SUPPLIES[id].icon+' '+SUPPLIES[id].name+' ×'+S.bag[id],action:()=>openItem(id)
+ }));
  buttons.push({text:'閉じる',action:render});
  modal('🎒 持ち物',usedSlots()+' / '+S.capacity+'枠（同じ道具は5個まで1枠）<br>'+treasureText(),buttons);
 }

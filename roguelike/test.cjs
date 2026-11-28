@@ -103,7 +103,7 @@ const enemy=createEnemy('golem',3,1,1,0);enemy.hp=1;S.map.enemies=[enemy];
 S.map.grid[key(2,1)]=1;const before=S.turn;throwItem('herb',1,0);assert.equal(S.turn,before);assert.equal(S.bag.herb,2);
 S.map.grid[key(2,1)]=0;throwItem('herb',1,0);assert.equal(enemy.hp,enemy.maxHp);assert.equal(S.bag.herb,1);
 throwItem('herb',0,1);assert.equal(S.map.contents[key(1,6)],'herb');
-useItem('sleepScroll');assert.ok(enemy.sleep>0);
+S.facing=[1,0];useItem('sleepScroll');assert.ok(enemy.sleep>0);
 useItem('meteor');assert.equal(S.map.enemies.length,0);
 useItem('rareBread');assert.equal(S.maxFood,110);
 S.map.contents[key(2,1)]='cat';
@@ -145,6 +145,41 @@ G=defaultGear();loadGear();assert.equal(G.trade.coin,2);assert.equal(G.enhance.s
 newRun();S.map=arena();S.floor=5;S.map.enemies=[{boss:true}];nextFloor();assert.equal(G.unlocked,0);
 S.map.enemies=[];nextFloor();assert.equal(G.unlocked,1);const reward=G.scrolls.weapon;
 endGame(true);assert.equal(G.scrolls.weapon,reward);
+// Directed scrolls affect only the first enemy along a clear two-tile ray.
+function prepareScroll(id){
+ newRun();S.map=arena();S.facing=[1,0];S.bag[id]=2;
+ const target=createEnemy('golem',3,1,1,0);
+ S.map.enemies=[target];return target;
+}
+let target=prepareScroll('poisonScroll');
+const behind=createEnemy('golem',1,2,1,0);behind.sleep=3;S.map.enemies.push(behind);
+useItem('poisonScroll');
+assert.ok(target.poison>0);assert.ok(!behind.poison);assert.equal(S.poison,0);
+assert.equal(S.bag.poisonScroll,1);assert.match($('status').textContent,/ゴーレムに効いた/);
+target=prepareScroll('sleepScroll');
+S.map.grid[key(2,1)]=1;
+useItem('sleepScroll');assert.equal(S.turn,0);assert.equal(S.bag.sleepScroll,2);assert.ok(!target.sleep);
+S.map.grid[key(2,1)]=0;target.x=4;
+useItem('sleepScroll');assert.equal(S.turn,0);assert.equal(S.bag.sleepScroll,2);
+S.map.enemies=[];useItem('sleepScroll');
+assert.equal(S.turn,0);assert.equal(S.sleep,0);assert.equal(S.bag.sleepScroll,2);
+target=prepareScroll('sleepScroll');
+const nearer=createEnemy('golem',2,1,1,0);S.map.enemies.unshift(nearer);
+useItem('sleepScroll');assert.ok(nearer.sleep>0);assert.ok(!target.sleep);assert.equal(S.sleep,0);
+target=prepareScroll('blind');useItem('blind');assert.ok(target.confused>0);assert.ok(!S.confused);
+target=prepareScroll('gale');target.sleep=3;
+useItem('gale');assert.equal(target.x,6);assert.equal(S.map.player.x,1);assert.equal(S.map.player.y,1);
+target=prepareScroll('meteor');useItem('meteor');assert.equal(S.map.enemies.length,0);assert.equal(S.hp,12);
+for(const id of ['sleepScroll','poisonScroll','blind','gale','meteor']){
+ target=prepareScroll(id);target.sleep=3;const hp=target.hp;
+ throwItem(id,1,0);
+ assert.equal(target.hp,hp-1);assert.equal(S.turn,1);
+ assert.equal(S.sleep,0);assert.equal(S.poison,0);assert.ok(!target.poison&&!target.confused);assert.equal(target.x,3);
+}
+target=prepareScroll('poisonScroll');target.x=4;target.sleep=3;
+throwItem('poisonScroll',1,0);assert.equal(target.hp,target.maxHp);assert.equal(S.map.contents[key(3,1)],'poisonScroll');
+target=prepareScroll('blind');openItem('blind');click('読む向きを変える');click('↓');
+assert.equal(S.turn,0);assert.equal(facingArrow(),'↓');assert.ok($('choices').children.some(button=>button.textContent==='読む ↓'));click('持ち物に戻る');click('閉じる');
 // Loot becomes permanent only after a successful return or clear.
 G=defaultGear();saveGear();newRun();
 const startEquipment=equipped('sword');
@@ -173,4 +208,4 @@ vm.runInNewContext(script.replace('})();',tests+'})();'),env);
 const old=stored.get('mint-labyrinth-v6-gear');stored.delete('mint-labyrinth-v7-gear');
 vm.runInNewContext(script.replace('})();',`assert.equal(G.scrolls.weapon,6);assert.equal(G.unlocked,2);assert.equal(G.trade.coin,0);})();`),env);
 assert.equal(stored.get('mint-labyrinth-v6-gear'),old);
-console.log('PASS: 1,800 generated floors and passable NPC/chest placement, bosses/monster houses, loot and enemies, variable room layouts, camera and HUD, tap movement, waiting and controls, items/throwing, dialogue, guarded trades, forge, unlock, field equipment loss, warehouse return and retry, boss clear and v6 migration');
+console.log('PASS: 1,800 generated floors and passable NPC/chest placement, bosses/monster houses, loot and enemies, variable room layouts, camera and HUD, tap movement, waiting and controls, items/throwing, dialogue, guarded trades, directed scrolls and throws, forge, unlock, field equipment loss, warehouse return and retry, boss clear and v6 migration');
