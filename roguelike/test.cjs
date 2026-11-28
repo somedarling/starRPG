@@ -82,7 +82,13 @@ assert.equal(boardOrigin(cameraMap).x,1);cameraMap.player.x=N-2;
 assert.equal(boardOrigin(cameraMap).x,N-VIEW);
 
 function arena(){return {grid:Array.from({length:N*N},(_,i)=>Number(i===key(5,4))),roomAt:Array(N*N).fill(0),rooms:[{tiles:[key(1,1),key(3,3),key(4,4),key(4,5),key(5,5)]}],contents:{},enemies:[],seen:new Set(),player:{x:1,y:1},houseRoom:-1,stock:'herb'}}
-S.map=arena();G.owned.push('spear0');G.equipped.sword='spear0';
+S.map=arena();
+const beforeWait=S.turn;
+tapAt(1,1);assert.equal(S.turn,beforeWait+1);assert.equal(S.map.player.x,1);assert.equal(S.map.player.y,1);
+S.sleep=1;tapAt(1,1);assert.equal(S.turn,beforeWait+2);assert.equal(S.sleep,0);
+waitTurn();assert.equal(S.turn,beforeWait+3);
+openBag();tapAt(1,1);assert.equal(S.turn,beforeWait+3);click('閉じる');
+G.owned.push('spear0');G.equipped.sword='spear0';
 const visibleEnemy=createEnemy('slime',3,1,1,0);S.map.enemies=[visibleEnemy];
 tapAt(2,1);assert.equal(S.map.player.x,2);assert.equal(visibleEnemy.hp,visibleEnemy.maxHp);
 tapAt(3,1);assert.equal(S.map.enemies.length,0);
@@ -123,4 +129,4 @@ vm.runInNewContext(script.replace('})();',tests+'})();'),env);
 const old=stored.get('mint-labyrinth-v6-gear');stored.delete('mint-labyrinth-v7-gear');
 vm.runInNewContext(script.replace('})();',`assert.equal(G.scrolls.weapon,6);assert.equal(G.unlocked,2);assert.equal(G.trade.coin,0);})();`),env);
 assert.equal(stored.get('mint-labyrinth-v6-gear'),old);
-console.log('PASS: 1,800 generated floors and passable NPC/chest placement, bosses/monster houses, loot and enemies, variable room layouts, camera and HUD, tap movement and controls, items/throwing, trades, forge, unlock, game over and v6 migration');
+console.log('PASS: 1,800 generated floors and passable NPC/chest placement, bosses/monster houses, loot and enemies, variable room layouts, camera and HUD, tap movement, waiting and controls, items/throwing, trades, forge, unlock, game over and v6 migration');
