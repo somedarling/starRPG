@@ -8,7 +8,8 @@ class Element {
  append(...children){this.children.push(...children)}
  appendChild(child){this.append(child)}
  replaceChildren(...children){this.children=children}
- set innerHTML(value){this.children=[]}
+ set innerHTML(value){this.children=[];this.markup=value}
+ get innerHTML(){return this.markup}
  setAttribute(){}
  addEventListener(){}
 }
@@ -110,7 +111,29 @@ const beforeChat=S.turn;tapAt(2,1);assert.equal(S.turn,beforeChat);assert.equal(
 click('通り抜ける');assert.equal(S.map.player.x,2);assert.equal(S.map.contents[key(2,1)],'cat');
 step(-1,0);G.trade.niboshi=1;tapAt(2,1);click('交換する');assert.equal(G.trade.coin,1);assert.equal($('coins').textContent,1);
 S.map.contents[key(2,1)]='merchant';step(1,0);click('交換する');assert.equal(G.trade.coin,0);assert.equal(S.bag.herb,1);
-S.map.contents[key(2,1)]='researcher';G.trade.stone=1;step(1,0);click('交換する');assert.equal(G.trade.starKey,1);
+const researcherTile=key(2,1);
+S.map.contents[researcherTile]='researcher';
+const dialogText=()=>$('modalbody').children[1].innerHTML;
+const hasChoice=text=>$('choices').children.some(button=>button.textContent.includes(text));
+const beforeResearch=S.turn;
+tapAt(2,1);
+assert.match(dialogText(),/とある石を探しているのだ。エネルギーを秘めた/);
+assert.ok(!/礼|鍵/.test(dialogText()));assert.equal(hasChoice('石を渡す'),false);
+click('閉じる');assert.equal(G.trade.starKey,0);assert.equal(S.turn,beforeResearch);
+G.trade.stone=2;
+tapAt(2,1);assert.equal(hasChoice('石を渡す'),true);assert.ok(!/礼|鍵/.test(dialogText()));
+const giveStone=$('choices').children.find(button=>button.textContent==='石を渡す').onclick;
+const originalSet=localStorage.setItem;
+localStorage.setItem=()=>{throw Error('blocked')};
+giveStone();assert.equal(G.trade.stone,2);assert.equal(G.trade.starKey,0);
+assert.equal(S.map.contents[researcherTile],'researcher');
+localStorage.setItem=originalSet;tapAt(2,1);click('石を渡す');
+assert.equal(G.trade.stone,1);assert.equal(G.trade.starKey,1);
+assert.match($('status').textContent,/研究の礼に、星印の鍵/);
+giveStone();assert.equal(G.trade.stone,1);assert.equal(G.trade.starKey,1);
+S.map.contents[researcherTile]='researcher';tapAt(2,1);
+assert.equal(hasChoice('石を渡す'),false);click('閉じる');
+assert.equal(G.trade.stone,1);assert.equal(G.trade.starKey,1);
 S.map.contents[key(2,1)]='vault';step(1,0);click('鍵を使う');assert.equal(G.trade.starKey,0);assert.equal(Object.values(S.map.contents).filter(v=>['rareGear','scroll','greatHerb'].includes(v)).length,3);
 G.trade.coin=2;G.owned.push('spear1');G.equipped.sword='spear1';G.enhance.spear1=9;G.scrolls.weapon=2;
 openHome();click('工房');click('三日月の槍');assert.equal(G.enhance.spear1,10);click('三日月の槍');assert.equal(G.scrolls.weapon,1);
@@ -150,4 +173,4 @@ vm.runInNewContext(script.replace('})();',tests+'})();'),env);
 const old=stored.get('mint-labyrinth-v6-gear');stored.delete('mint-labyrinth-v7-gear');
 vm.runInNewContext(script.replace('})();',`assert.equal(G.scrolls.weapon,6);assert.equal(G.unlocked,2);assert.equal(G.trade.coin,0);})();`),env);
 assert.equal(stored.get('mint-labyrinth-v6-gear'),old);
-console.log('PASS: 1,800 generated floors and passable NPC/chest placement, bosses/monster houses, loot and enemies, variable room layouts, camera and HUD, tap movement, waiting and controls, items/throwing, trades, forge, unlock, field equipment loss, warehouse return and retry, boss clear and v6 migration');
+console.log('PASS: 1,800 generated floors and passable NPC/chest placement, bosses/monster houses, loot and enemies, variable room layouts, camera and HUD, tap movement, waiting and controls, items/throwing, dialogue, guarded trades, forge, unlock, field equipment loss, warehouse return and retry, boss clear and v6 migration');

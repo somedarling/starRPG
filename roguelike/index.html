@@ -549,19 +549,44 @@ function openBag(){
 function treasureText(){
  return Object.entries(TREASURES).map(([id,item])=>item.name+' ×'+(G.trade[id]||0)).join(' ／ ');
 }
+function talkToResearcher(position,buttons){
+ const title='🧑‍🔬 星の研究者';
+ if(!G.trade.stone){
+  modal(title,'とある石を探しているのだ。エネルギーを秘めた……',buttons);
+  return;
+ }
+ if(G.trade.starKey){
+  modal(title,'ムムッ、研究の記録によると、先に渡した品がまだ役に立つはずだ。石は持っていてくれたまえ。',buttons);
+  return;
+ }
+ const map=S.map;
+ modal(title,'ムムッ！ その石のエネルギー透過率は……実に興味深い。研究に譲ってくれないかね？',[
+  {text:'石を渡す',primary:true,action:()=>{
+   if(S.ended||S.map!==map||map.contents[position]!=='researcher'||!G.trade.stone||G.trade.starKey)return;
+   const next={...G,trade:{...G.trade,stone:G.trade.stone-1,starKey:1}};
+   if(!saveGear(next)){
+    setStatus('交換を保存できなかった。石は手元に残っている。');return;
+   }
+   G=next;
+   delete map.contents[position];
+   tick('研究者「研究の礼に、星印の鍵をどうぞ。私には不要なものだ。有意義に使ってくれたまえ！」');
+  }},
+  ...buttons
+ ]);
+}
 function tradeAt(type,position){
- const exchange={
-  cat:['🐈 招き猫','にぼしをくれるなら、小判をひとつあげるにゃ。','niboshi','coin'],
-  merchant:['🧑‍🌾 行商人','小判ひとつで「'+SUPPLIES[S.map.stock].name+'」と交換するよ。','coin',S.map.stock],
-  researcher:['🧑‍🔬 星の研究者','ムムッ！ その石のエネルギー透過率は……。研究の礼に、この鍵をどうぞ。私には不要なものだ。','stone','starKey'],
-  vault:['🔐 星印の宝物庫','星印の鍵を使って宝物庫を開ける。','starKey','vault']
- }[type];
- const [title,message,cost,reward]=exchange;
  const [x,y]=xy(position),p=S.map.player;
  const buttons=[{text:'閉じる',action:render}];
  if(distance(p,{x,y})===1)buttons.unshift({text:'通り抜ける',action:()=>{
   if(!loseTurnToSleep())moveOnto(x,y,type);
  }});
+ if(type==='researcher'){talkToResearcher(position,buttons);return}
+ const exchange={
+  cat:['🐈 招き猫','にぼしをくれるなら、小判をひとつあげるにゃ。','niboshi','coin'],
+  merchant:['🧑‍🌾 行商人','小判ひとつで「'+SUPPLIES[S.map.stock].name+'」と交換するよ。','coin',S.map.stock],
+  vault:['🔐 星印の宝物庫','星印の鍵を使って宝物庫を開ける。','starKey','vault']
+ }[type];
+ const [title,message,cost,reward]=exchange;
  if(G.trade[cost]){
   buttons.unshift({text:type==='vault'?'鍵を使う':'交換する',primary:true,action:()=>{
    if(type==='merchant'&&!addItem(reward)){setStatus('持ち物がいっぱい。小判は使わなかった。');return}
