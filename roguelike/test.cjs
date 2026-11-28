@@ -1,0 +1,82 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const html=fs.readFileSync(__dirname+'/index.html','utf8');
+const elements=new Map(),stored=new Map();
+class Element {
+ constructor(){this.children=[];this.dataset={};this.style={};this.classList={add(){},remove(){}}}
+ append(...children){this.children.push(...children)}
+ appendChild(child){this.append(child)}
+ replaceChildren(...children){this.children=children}
+ set innerHTML(value){this.children=[]}
+ setAttribute(){}
+ addEventListener(){}
+}
+const document={
+ getElementById(id){if(!elements.has(id))elements.set(id,new Element());return elements.get(id)},
+ createElement(){return new Element()},querySelectorAll(){return []},addEventListener(){}
+};
+const env={assert,document,console,localStorage:{getItem:k=>stored.get(k)??null,setItem:(k,v)=>stored.set(k,String(v))}};
+const script=html.split('<script>')[1].split('</script>')[0];
+const tests=`
+const click=text=>[...$('choices').children].find(button=>button.textContent.includes(text)).onclick();
+let houses=0;
+for(let iteration=0;iteration<90;iteration++){
+ for(let d=0;d<DUNGEONS.length;d++){
+  const f=iteration%DUNGEONS[d].floors+1,m=generate(f,d);
+  assert.equal(m.rooms.length,4);
+  const start=key(m.player.x,m.player.y),visited=new Set([start]),queue=[start];
+  for(let i=0;i<queue.length;i++){
+   for(const v of near(...xy(queue[i]))){
+    const k=key(v.x,v.y);if(!m.grid[k]&&!visited.has(k)){visited.add(k);queue.push(k)}
+   }
+  }
+  assert.equal(visited.size,m.grid.filter(v=>!v).length);
+  assert.ok(visited.has(m.exit));
+  assert.equal(new Set(m.enemies.map(e=>key(e.x,e.y))).size,m.enemies.length);
+  assert.ok(m.enemies.every(e=>!m.contents[key(e.x,e.y)]));
+  assert.equal(m.enemies.filter(e=>e.boss).length,Number(f===DUNGEONS[d].floors));
+  if(m.houseRoom>=0){
+   houses++;
+   const inRoom=(x,y)=>m.roomAt[key(x,y)]===m.houseRoom;
+   const count=m.enemies.filter(e=>inRoom(e.x,e.y)).length;
+   assert.ok(count>=5&&count<=8);
+   assert.ok(Object.entries(m.contents).filter(([k,v])=>inRoom(...xy(Number(k)))&&['gear','scroll','herb','goodHerb','meteor'].includes(v)).length>=3);
+  }
+ }
+}
+assert.ok(houses>0);
+click('出発');click('星降る森');assert.equal($('board').children.length,169);
+function arena(){return {grid:Array(N*N).fill(0),roomAt:Array(N*N).fill(0),rooms:[{tiles:[key(1,1),key(3,3),key(4,4),key(4,5),key(5,5)]}],contents:{},enemies:[],seen:new Set(),player:{x:1,y:1},houseRoom:-1,stock:'herb'}}
+S.map=arena();S.capacity=1;S.bag={herb:4};
+assert.equal(addItem('herb'),true);assert.equal(addItem('herb'),false);assert.equal(addItem('bread'),false);
+S.capacity=30;S.bag={herb:2,rotten:1,sleepScroll:1,meteor:1,rareBread:1};
+const enemy=createEnemy('golem',3,1,1,0);enemy.hp=1;S.map.enemies=[enemy];
+S.map.grid[key(2,1)]=1;const before=S.turn;throwItem('herb',1,0);assert.equal(S.turn,before);assert.equal(S.bag.herb,2);
+S.map.grid[key(2,1)]=0;throwItem('herb',1,0);assert.equal(enemy.hp,enemy.maxHp);assert.equal(S.bag.herb,1);
+throwItem('herb',0,1);assert.equal(S.map.contents[key(1,6)],'herb');
+useItem('sleepScroll');assert.ok(enemy.sleep>0);
+useItem('meteor');assert.equal(S.map.enemies.length,0);
+useItem('rareBread');assert.equal(S.maxFood,110);
+S.map.contents[key(2,1)]='cat';G.trade.niboshi=1;step(1,0);click('交換する');assert.equal(G.trade.coin,1);
+S.map.contents[key(2,1)]='merchant';step(1,0);click('交換する');assert.equal(G.trade.coin,0);assert.equal(S.bag.herb,1);
+S.map.contents[key(2,1)]='researcher';G.trade.stone=1;step(1,0);click('交換する');assert.equal(G.trade.starKey,1);
+S.map.contents[key(2,1)]='vault';step(1,0);click('鍵を使う');assert.equal(G.trade.starKey,0);assert.equal(Object.values(S.map.contents).filter(v=>['rareGear','scroll','greatHerb'].includes(v)).length,3);
+G.trade.coin=2;G.owned.push('spear1');G.equipped.sword='spear1';G.enhance.spear1=9;G.scrolls.weapon=2;
+openHome();click('工房');click('三日月の槍');assert.equal(G.enhance.spear1,10);click('三日月の槍');assert.equal(G.scrolls.weapon,1);
+click('拠点へ戻る');click('途中に戻る');
+const spearTarget={x:3,y:1};assert.ok(canStrike(spearTarget));
+S.map.grid[key(2,1)]=1;assert.equal(canStrike(spearTarget),false);
+endGame(false);openHome();assert.ok(!$('choices').children.some(b=>b.textContent.includes('途中に戻る')));
+G=defaultGear();loadGear();assert.equal(G.trade.coin,2);assert.equal(G.enhance.spear1,10);
+newRun();S.map=arena();S.floor=5;S.map.enemies=[{boss:true}];nextFloor();assert.equal(G.unlocked,0);
+S.map.enemies=[];nextFloor();assert.equal(G.unlocked,1);const reward=G.scrolls.weapon;
+endGame(true);assert.equal(G.scrolls.weapon,reward);
+const migrated={...defaultGear(),scrolls:{weapon:6,shield:1},unlocked:2};delete migrated.trade;
+localStorage.setItem('mint-labyrinth-v6-gear',JSON.stringify(migrated));G=defaultGear();
+`;
+vm.runInNewContext(script.replace('})();',tests+'})();'),env);
+const old=stored.get('mint-labyrinth-v6-gear');stored.delete('mint-labyrinth-v7-gear');
+vm.runInNewContext(script.replace('})();',`assert.equal(G.scrolls.weapon,6);assert.equal(G.unlocked,2);assert.equal(G.trade.coin,0);})();`),env);
+assert.equal(stored.get('mint-labyrinth-v6-gear'),old);
+console.log('PASS: 360 generated floors, bosses/monster houses, controls, items/throwing, trades, forge, unlock, game over and v6 migration');
