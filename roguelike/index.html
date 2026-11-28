@@ -356,10 +356,12 @@ function tick(msg){
  const slow=['hunger','crown'].includes(byId(equipped('charm'))?.effect);
  if(!slow||S.turn%2===0)S.food=Math.max(0,S.food-1);
  if(S.food===0){S.hp-=1;msg+=' 空腹でHP-1！'}
- if(S.poison>0){let d=Math.max(1,Math.ceil(S.maxHp*0.05));S.hp-=d;S.poison--;msg+=` 毒でHP-${d}！`}
+ const poisoned=S.poison>0;
+ if(poisoned){let d=Math.max(1,Math.ceil(S.maxHp*0.05));S.hp-=d;S.poison--;msg+=` 毒でHP-${d}！`}
  if(S.hp<=0){setStatus(msg);render();endGame(false);return}
  if(S.sleepImmune>0)S.sleepImmune--;const r=enemyTurns();if(S.guardPoison>0)S.guardPoison--;if(S.guardSleep>0)S.guardSleep--;if(r.damage)msg+=` 敵から${r.damage}ダメージ！`;
  if(r.effects.length)msg+=' '+r.effects.join(' ');
+ if(S.turn%3===0&&S.hp>0&&S.hp<S.maxHp&&S.food>0&&!poisoned&&S.poison===0){S.hp++;msg+=' 自然回復でHP＋1。'}
  setStatus(msg);render();if(S.hp<=0)endGame(false)
 }
 function isSpear(){return !!byId(equipped('sword'))?.reach}
