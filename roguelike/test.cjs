@@ -21,7 +21,7 @@ const env={assert,document,console,localStorage:{getItem:k=>stored.get(k)??null,
 const script=html.split('<script>')[1].split('</script>')[0];
 const tests=`
 const click=text=>[...$('choices').children].find(button=>button.textContent.includes(text)).onclick();
-let houses=0;const roomCounts=new Set();
+let houses=0,roomsSampled=0,lootRoomsSampled=0;const roomCounts=new Set(),lootDistribution=new Map();
 for(let iteration=0;iteration<450;iteration++){
  for(let d=0;d<DUNGEONS.length;d++){
   const f=iteration%DUNGEONS[d].floors+1,m=generate(f,d);
@@ -54,6 +54,20 @@ for(let iteration=0;iteration<450;iteration++){
   assert.equal(new Set(m.enemies.map(e=>key(e.x,e.y))).size,m.enemies.length);
   assert.ok(m.enemies.every(e=>!m.contents[key(e.x,e.y)]));
   assert.equal(m.enemies.filter(e=>e.boss).length,Number(f===DUNGEONS[d].floors));
+  roomsSampled+=m.rooms.length;lootRoomsSampled+=m.lootRooms.length;
+  if(!lootDistribution.has(m.rooms.length))lootDistribution.set(m.rooms.length,new Set());
+  lootDistribution.get(m.rooms.length).add(m.lootRooms.length);
+  assert.ok(m.lootRooms.length>=1&&m.lootRooms.length<=m.rooms.length-2);
+  assert.ok(!m.lootRooms.includes(0)&&!m.lootRooms.includes(m.houseRoom));
+  const ordinaryLoot=(k,id)=>m.roomAt[k]!==m.houseRoom&&(!!SUPPLIES[id]||['star','gear','scroll','pack'].includes(id));
+  const placed=new Set(Object.entries(m.contents).filter(([k,id])=>ordinaryLoot(Number(k),id)).map(([k])=>m.roomAt[Number(k)]));
+  assert.equal(placed.size,m.lootRooms.length);
+  assert.ok(m.lootRooms.every(room=>placed.has(room)));
+  assert.ok(m.enemies.some(enemy=>!enemy.boss&&m.roomAt[key(enemy.x,enemy.y)]!==m.houseRoom&&!placed.has(m.roomAt[key(enemy.x,enemy.y)])));
+  for(const [position,id] of Object.entries(m.contents)){
+   if(id==='gear')assert.ok(Object.hasOwn(m.rewards,position));
+   if(id==='scroll')assert.ok(['weapon','shield'].includes(m.rewards[position]));
+  }
   if(m.houseRoom<0){
    assert.equal(m.enemies.filter(e=>!e.boss).length,m.rooms.length-1+Math.floor((f-1)/4)+d);
    const items=Object.values(m.contents);
@@ -71,6 +85,10 @@ for(let iteration=0;iteration<450;iteration++){
  }
 }
 assert.ok(houses>0);assert.equal(roomCounts.size,3);
+for(const observed of lootDistribution.values())assert.ok(observed.size>=2);
+const share=lootRoomsSampled/roomsSampled;
+assert.ok(share>=.25&&share<=.35);
+console.log('Normal loot rooms: '+(share*100).toFixed(1)+'% ('+lootRoomsSampled+'/'+roomsSampled+')');
 click('出発');click('星降る森');assert.equal($('board').children.length,169);
 assert.equal($('region').textContent,'星降る森');assert.equal($('health').textContent,'12/12');
 assert.equal($('food').textContent,'100/100');assert.equal($('coins').textContent,0);
@@ -83,6 +101,23 @@ assert.equal(boardOrigin(cameraMap).x,1);cameraMap.player.x=N-2;
 assert.equal(boardOrigin(cameraMap).x,N-VIEW);
 
 function arena(){return {grid:Array.from({length:N*N},(_,i)=>Number(i===key(5,4))),roomAt:Array(N*N).fill(0),rooms:[{tiles:[key(1,1),key(3,3),key(4,4),key(4,5),key(5,5)]}],contents:{},enemies:[],seen:new Set(),player:{x:1,y:1},houseRoom:-1,stock:'herb'}}
+S.map=arena();S.map.exit=key(2,1);S.map.contents[S.map.exit]='exit';
+tapAt(2,1);click('まだ移動しない');
+assert.equal(S.floor,1);assert.equal(S.turn,0);assert.equal(S.map.player.x,1);
+step(1,0);click('次の階へ進む');assert.equal(S.floor,2);click('星パン1個');
+newRun();S.map=arena();S.map.exit=key(2,1);S.map.contents[S.map.exit]='exit';S.map.seen.add(key(8,8));
+openMenu();click('探索済みの地図');
+const overview=$('modalbody').children[2];
+assert.equal(overview.children[key(8,8)].className,'remembered-floor');
+assert.equal(overview.children[key(10,10)].className,'unseen');
+assert.equal(overview.children[key(1,1)].className,'here');
+click('メニューに戻る');click('閉じる');
+S.map.contents={};S.map.rewards={};S.map.contents[key(3,1)]='gear';S.map.rewards[key(3,1)]='spear1';
+const fixedLoot=JSON.stringify(S.map.contents);
+step(0,1);step(0,-1);assert.equal(JSON.stringify(S.map.contents),fixedLoot);
+step(1,0);step(1,0);assert.ok(S.fieldGear.includes('spear1'));assert.equal(S.map.contents[key(3,1)],undefined);
+step(-1,0);step(1,0);assert.ok(!Object.keys(S.map.contents).length);
+newRun();
 S.map=arena();
 const beforeWait=S.turn;
 tapAt(1,1);assert.equal(S.turn,beforeWait+1);assert.equal(S.map.player.x,1);assert.equal(S.map.player.y,1);
@@ -232,4 +267,4 @@ vm.runInNewContext(script.replace('})();',tests+'})();'),env);
 const old=stored.get('mint-labyrinth-v6-gear');stored.delete('mint-labyrinth-v7-gear');
 vm.runInNewContext(script.replace('})();',`assert.equal(G.scrolls.weapon,6);assert.equal(G.unlocked,2);assert.equal(G.trade.coin,0);})();`),env);
 assert.equal(stored.get('mint-labyrinth-v6-gear'),old);
-console.log('PASS: 1,800 generated floors and passable NPC/chest placement, bosses/monster houses, loot and enemies, variable room layouts, camera and HUD, tap movement, waiting, regeneration and controls, items/throwing, dialogue, guarded trades, directed scrolls and throws, forge, unlock, field equipment loss, warehouse return and retry, boss clear and v6 migration');
+console.log('PASS: 1,800 generated floors and passable NPC/chest placement, bosses/monster houses, loot and enemies, variable room layouts, fixed loot, camera and HUD, known map and stair confirmation, tap movement, waiting, regeneration and controls, items/throwing, dialogue, guarded trades, directed scrolls and throws, forge, unlock, field equipment loss, warehouse return and retry, boss clear and v6 migration');
