@@ -69,7 +69,7 @@ for(let iteration=0;iteration<450;iteration++){
    if(id==='scroll')assert.ok(['weapon','shield'].includes(m.rewards[position]));
   }
   if(m.houseRoom<0){
-   assert.equal(m.enemies.filter(e=>!e.boss).length,m.rooms.length-1+Math.floor((f-1)/4)+d);
+   assert.equal(m.enemies.filter(e=>!e.boss).length,normalEnemyCount(m.rooms.length,f,d));
    const items=Object.values(m.contents);
    assert.ok(items.includes('bread')||items.includes('feast'));
    assert.ok(items.includes('potion')||items.includes('herb'));
@@ -127,7 +127,7 @@ openBag();tapAt(1,1);assert.equal(S.turn,beforeWait+3);click('閉じる');
 G.owned.push('spear0');G.equipped.sword='spear0';
 const visibleEnemy=createEnemy('slime',3,1,1,0);S.map.enemies=[visibleEnemy];
 tapAt(2,1);assert.equal(S.map.player.x,2);assert.equal(visibleEnemy.hp,visibleEnemy.maxHp);
-tapAt(3,1);assert.equal(S.map.enemies.length,0);
+tapAt(3,1);tapAt(3,1);assert.equal(S.map.enemies.length,0);
 S.map.grid[key(3,1)]=1;const moveTurn=S.turn;
 tapAt(4,1);assert.equal(S.turn,moveTurn+1);assert.equal(Math.abs(S.map.player.y-1),1);
 S.map.roomAt.fill(-1);const blindTurn=S.turn;tapAt(8,8);assert.equal(S.turn,blindTurn);
@@ -222,7 +222,7 @@ waitTurn();assert.equal(S.turn,3);assert.equal(S.hp,S.maxHp-1);
 assert.match($('status').textContent,/自然回復でHP＋1/);
 waitTurn();waitTurn();waitTurn();assert.equal(S.turn,6);assert.equal(S.hp,S.maxHp);
 waitTurn();waitTurn();waitTurn();assert.equal(S.hp,S.maxHp);
-S.turn=11;S.hp=1;S.map.enemies=[createEnemy('golem',3,1,1,0)];
+S.turn=11;S.hp=1;S.map.enemies=[{...createEnemy('golem',3,1,1,0),windup:true}];
 waitTurn();assert.equal(S.turn,12);assert.ok(S.hp<=0&&S.ended);
 newRun();S.map=arena();S.hp=1;S.poison=1;S.turn=2;
 waitTurn();assert.ok(S.ended&&S.hp<=0);
@@ -233,7 +233,7 @@ waitTurn();assert.equal(S.poison,0);assert.equal(S.hp,7);
 waitTurn();waitTurn();assert.equal(S.hp,7);
 waitTurn();assert.equal(S.hp,8);
 newRun();S.map=arena();S.hp=5;
-const slime=createEnemy('slime',2,1,1,0);S.map.enemies=[slime];
+const slime=createEnemy('slime',2,1,1,0);slime.hp=3;S.map.enemies=[slime];
 strike(slime);assert.equal(S.turn,1);
 S.bag.poisonDrink=1;useItem('poisonDrink');assert.equal(S.turn,2);assert.equal(S.hp,5);
 step(0,1);assert.equal(S.turn,3);assert.equal(S.hp,6);
@@ -260,6 +260,115 @@ newRun();endGame(false);assert.ok(G.owned.includes(found));
 newRun();S.fieldGear.push('spear1');
 endGame(true);assert.ok(G.owned.includes('spear1'));G=defaultGear();loadGear();
 assert.ok(G.owned.includes(found)&&G.owned.includes('spear1'));
+// Growth never enters the warehouse save and all defeat/return paths start a new run at Lv.1.
+G=defaultGear();newRun();S.map=arena();
+assert.equal(S.level,1);assert.equal(S.xp,0);
+let earlyDamage=0;
+for(let i=0;i<3;i++){
+ const enemy=createEnemy('slime',2,1,1,0);S.map.enemies=[enemy];
+ const hp=S.hp;strike(enemy);earlyDamage+=Math.max(0,hp-S.hp);strike(enemy);
+}
+assert.ok(earlyDamage>=3&&earlyDamage<=6);assert.equal(S.level,2);assert.equal(S.maxHp,14);
+assert.equal(attack(),3);
+const levelTwoHp=S.hp;gainExperience(xpToNext());
+assert.equal(S.level,3);assert.equal(S.maxHp,16);assert.equal(S.hp,levelTwoHp+2);assert.equal(attack(),4);
+G.scrolls.weapon=4;confirmReturn();click('帰還して保管する');
+assert.ok(!Object.hasOwn(JSON.parse(localStorage.getItem(SAVE)),'level'));
+newRun();assert.equal(S.level,1);assert.equal(S.xp,0);assert.equal(G.scrolls.weapon,4);
+gainExperience(10);endGame(false);newRun();assert.equal(S.level,1);assert.equal(S.xp,0);
+const early=createEnemy('mushroom',2,1,1,1),late=createEnemy('mushroom',2,1,8,1);
+assert.ok(late.maxHp>early.maxHp&&late.damage>early.damage&&late.xp>early.xp);
+assert.ok(!enemyPool(0,1).includes('owl')&&enemyPool(0,4).includes('owl'));
+assert.ok(!enemyPool(1,1).includes('golem')&&enemyPool(1,5).includes('golem'));
+S.map=arena();const windup=createEnemy('golem',2,1,4,1);S.map.enemies=[windup];
+const safeHp=S.hp;waitTurn();assert.equal(windup.windup,true);assert.equal(S.hp,safeHp);
+step(0,1);assert.equal(windup.windup,false);assert.equal(S.hp,safeHp);
+waitTurn();assert.ok(S.hp>0);
+function simulate(seed,dungeon,careful){
+ let randomState=seed;
+ Math.random=()=>((randomState=(Math.imul(randomState,1664525)+1013904223)>>>0)/4294967296);
+ G=defaultGear();
+ if(dungeon>0){
+  G.owned.push('spear1','shield1');G.equipped.sword='spear1';G.equipped.shield='shield1';
+ }
+ newRun(dungeon);
+ let dealt=0,heals=0,scrolls=0,visitedFloors=1;
+ for(let action=0;action<540&&!S.ended;action++){
+  const points=S.hp,p=S.map.player;
+  const nearby=S.map.enemies.filter(enemy=>distance(enemy,p)<=2);
+  const charged=nearby.find(enemy=>enemy.kind==='golem'&&enemy.windup&&distance(enemy,p)===1);
+  const heal=Object.keys(S.bag).find(id=>SUPPLIES[id].heal);
+  const scroll=Object.keys(S.bag).find(id=>SUPPLIES[id].effect);
+  const reachable=nearby.find(enemy=>canStrike(enemy));
+  const aligned=nearby.find(enemy=>enemy.x===p.x||enemy.y===p.y);
+  const retreat=charged&&near(p.x,p.y).find(cell=>clearLine(cell.x,cell.y)&&!enemyAt(cell.x,cell.y)&&distance(cell,charged)>1&&!S.map.contents[key(cell.x,cell.y)]);
+  if(careful&&retreat){step(retreat.x-p.x,retreat.y-p.y,false)}
+  else if(heal&&S.hp<=(careful?Math.max(4,S.maxHp-7):3)){
+   useItem(heal);heals++;
+  }else if(S.food<48&&S.bag.bread)useItem('bread');
+  else if(S.food<30&&S.bag.feast)useItem('feast');
+  else if(careful&&scroll&&aligned&&(nearby.length>1||aligned.hp>attack()*2||aligned.trait)){
+   S.facing=[Math.sign(aligned.x-p.x),Math.sign(aligned.y-p.y)];
+   if(traceItem(...S.facing,2).enemy){useItem(scroll);scrolls++}else if(reachable)strike(reachable);else waitTurn();
+  }else if(reachable)attackAt(reachable.x,reachable.y);
+  else{
+   if(careful){
+    for(const slot of ['sword','shield','charm']){
+     const stat=slot==='shield'?'def':'atk';
+     const better=S.fieldGear.find(id=>byId(id).slot===slot&&byId(id)[stat]>byId(equipped(slot))[stat]);
+     if(better)S.fieldEquip[slot]=better;
+    }
+   }
+   const supplies=Object.entries(S.map.contents).filter(([,id])=>['potion','herb','bread','feast','gear'].includes(id)||SUPPLIES[id]?.effect);
+   const candidates=(careful?supplies:[]).sort(([ak],[bk])=>{
+    const [ax,ay]=xy(Number(ak)),[bx,by]=xy(Number(bk));return distance(p,{x:ax,y:ay})-distance(p,{x:bx,y:by});
+   }).map(([k])=>Number(k));
+   const boss=S.map.enemies.find(enemy=>enemy.boss);
+   candidates.push(boss?key(boss.x,boss.y):S.map.exit);
+   let next;
+   for(const position of candidates){
+    const [x,y]=xy(position);
+    if(x===p.x&&y===p.y)continue;
+    next=firstStep(p,{x,y},v=>{
+     const k=key(v.x,v.y);
+     return clearLine(v.x,v.y)&&!TALKERS.has(S.map.contents[k])&&(k===position||k!==S.map.exit);
+    });
+    if(next)break;
+   }
+   if(next)step(next.x-p.x,next.y-p.y,false);else waitTurn();
+  }
+  dealt+=Math.max(0,points-S.hp);
+  if(locked&&!S.ended){
+   const stairs=$('choices').children.find(b=>b.textContent==='次の階へ進む'||b.textContent==='拠点へ帰る');
+   if(stairs){
+    stairs.onclick();visitedFloors=Math.max(visitedFloors,S.floor);
+    if(!S.ended){
+     const levelChoice=$('choices').children.find(b=>b.textContent.includes('剣の腕前'))||$('choices').children.find(b=>b.textContent.includes('旅支度'));
+     if(levelChoice)levelChoice.onclick();
+    }
+   }else click('まだ移動しない');
+  }
+ }
+ return {visitedFloors,clear:G.cleared.includes(dungeon),level:S.level,dealt,heals,scrolls};
+}
+const forest=Array.from({length:12},(_,i)=>simulate(i+11,0,true));
+const cave=Array.from({length:8},(_,i)=>simulate(i+31,1,true));
+const forestSimple=Array.from({length:12},(_,i)=>simulate(i+11,0,false));
+const report=(name,runs)=>{
+ const victories=runs.filter(run=>run.clear).length;
+ const damage=runs.map(run=>run.dealt);
+ const healedRuns=runs.filter(run=>run.heals).length,scrollRuns=runs.filter(run=>run.scrolls).length;
+ const deepest=Math.max(...runs.map(run=>run.visitedFloors));
+ console.log(name+': '+victories+'/'+runs.length+' clears; deepest floor '+deepest+
+  '; net turn damage '+Math.min(...damage)+'–'+Math.max(...damage)+
+  '; healing in '+healedRuns+' runs, scrolls in '+scrollRuns);
+};
+report('Forest with supplies',forest);report('Forest direct route',forestSimple);report('Cave with supplies',cave);
+assert.ok(forest.filter(run=>run.visitedFloors>=3).length>=9);
+assert.ok(forest.filter(run=>run.clear).length>=5);
+assert.ok(forest.some(run=>run.dealt>5&&run.heals>0));
+assert.ok(forest.filter(run=>run.clear).length>forestSimple.filter(run=>run.clear).length);
+assert.ok(cave.some(run=>run.visitedFloors>=5&&run.scrolls>0));
 const migrated={...defaultGear(),scrolls:{weapon:6,shield:1},unlocked:2};delete migrated.trade;
 localStorage.setItem('mint-labyrinth-v6-gear',JSON.stringify(migrated));G=defaultGear();
 `;
@@ -267,4 +376,4 @@ vm.runInNewContext(script.replace('})();',tests+'})();'),env);
 const old=stored.get('mint-labyrinth-v6-gear');stored.delete('mint-labyrinth-v7-gear');
 vm.runInNewContext(script.replace('})();',`assert.equal(G.scrolls.weapon,6);assert.equal(G.unlocked,2);assert.equal(G.trade.coin,0);})();`),env);
 assert.equal(stored.get('mint-labyrinth-v6-gear'),old);
-console.log('PASS: 1,800 generated floors and passable NPC/chest placement, bosses/monster houses, loot and enemies, variable room layouts, fixed loot, camera and HUD, known map and stair confirmation, tap movement, waiting, regeneration and controls, items/throwing, dialogue, guarded trades, directed scrolls and throws, forge, unlock, field equipment loss, warehouse return and retry, boss clear and v6 migration');
+console.log('PASS: 1,800 generated floors and passable NPC/chest placement, bosses/monster houses, loot and enemies, variable room layouts, fixed loot, camera and HUD, known map and stair confirmation, tap movement, waiting, regeneration, experience and controls, items/throwing, dialogue, guarded trades, directed scrolls and throws, forge, unlock, field equipment loss, warehouse return and retry, boss clear and v6 migration');
