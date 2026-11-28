@@ -1,0 +1,396 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#213a50"><title>ミントと星屑の迷宮 v7 | 星屑旅団</title><style>
+:root{font-family:system-ui,"Hiragino Kaku Gothic ProN",sans-serif;color:#f4f7ff;background:#142536}*{box-sizing:border-box}body{margin:0;min-height:100dvh;background:radial-gradient(circle at 20% 10%,#375a6d,transparent 42%),radial-gradient(circle at 95% 70%,#484066,transparent 45%),#142536}button{font:inherit;cursor:pointer}main{max-width:610px;padding:18px 14px 35px;margin:auto}h1{margin:0;font-size:clamp(22px,5vw,31px);letter-spacing:.04em;color:#d5fff0}.sub{font-size:12px;color:#bdd1e1;margin:5px 0 15px}.panel{background:#ffffff12;border:1px solid #ffffff33;border-radius:18px;padding:12px;box-shadow:0 12px 38px #0002}.stats{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;font-size:13px;margin-bottom:10px}.stats strong{font-size:16px}.hp{height:9px;background:#1d2939;border-radius:10px;overflow:hidden;margin:7px 0 11px}.hp>div{height:100%;background:linear-gradient(90deg,#78daba,#d7ffb3);transition:width .25s}.foodbar>div{background:linear-gradient(90deg,#edaf76,#ffe0a1)}.equip{font-size:12px;line-height:1.7;padding:8px;margin-bottom:8px;background:#0e2636;border-radius:10px}.inventory{font-size:12px;color:#d9e9f6;margin-top:9px}.actions button:disabled{opacity:.4;cursor:not-allowed}.board{width:min(100%,520px);aspect-ratio:1;margin:auto;display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:3px;padding:7px;border-radius:16px;background:#0c1b2bcc;touch-action:none;user-select:none}.tile{position:relative;border-radius:5px;display:grid;place-items:center;font-size:clamp(15px,4.6vw,30px);line-height:1;aspect-ratio:1;overflow:hidden}.wall{background:#30445a;box-shadow:inset 0 0 0 2px #ffffff06}.floor{background:#e6e1da17}.dark{background:#182636}.unseen{background:#0a1724}.player{background:#5a9f8b55;box-shadow:inset 0 0 0 2px #88efcd}.enemy{cursor:crosshair;outline:1px solid #ffdf8b55}.enemy:focus-visible{outline:3px solid #ffdf8b}.icon{filter:drop-shadow(0 2px 1px #071323)}.status{min-height:46px;background:#0c1926a1;border:1px solid #ffffff20;border-radius:12px;margin:12px 0 10px;padding:10px;font-size:13px;line-height:1.6}.controls{display:grid;grid-template-columns:repeat(3,59px);gap:6px;justify-content:center;margin:8px auto}.controls button{height:49px;border:1px solid #b9e9dc66;color:#fff;border-radius:13px;background:#39677b;font-size:20px}.controls button:active{background:#6ab9ab}.controls .blank{visibility:hidden}.actions{display:flex;gap:7px;justify-content:center;flex-wrap:wrap;margin-top:9px}.actions button,.modal button{border:1px solid #b7d9ee66;color:#eefaff;border-radius:11px;background:#405575;padding:9px 13px;font-size:13px}.actions button.primary,.modal button.primary{background:#417c70}.help{color:#c4d7e4;font-size:12px;line-height:1.8;margin:12px 4px 0}.key{display:inline-block;background:#ffffff1b;border:1px solid #ffffff30;border-radius:5px;padding:0 5px}.modalbg{position:fixed;inset:0;background:#081421c9;display:grid;place-items:center;padding:16px;z-index:5}.modal{max-height:88dvh;overflow-y:auto;background:#243a50;border:1px solid #b4e6e282;border-radius:20px;padding:22px;max-width:420px;width:100%;text-align:center;box-shadow:0 20px 60px #0008}.modal h2{color:#c2ffdc;margin:3px 0}.modal p{line-height:1.75;font-size:14px}.choices{display:grid;gap:8px;margin-top:15px}.choices button{padding:13px;font-size:14px}.hidden{display:none}footer{font-size:11px;color:#aec2ce;text-align:center;margin-top:14px}
+.board{gap:2px}.tile{font-size:clamp(10px,4.1vw,25px);border-radius:3px}.tile.wall{color:#8197aa55}
+.actions button{min-height:44px}.controls button{touch-action:manipulation}.choices.directions{grid-template-columns:repeat(3,minmax(0,1fr))}
+.choices.directions button{min-height:48px}.choices.directions button:nth-child(5){grid-column:3}.choices.directions button:last-child{grid-column:1/-1}
+@media(max-width:430px){main{padding:8px 8px 22px}.panel{padding:8px}.status{margin:6px 0}.controls{grid-template-columns:repeat(3,64px);margin:4px auto}.equip{padding:4px;margin-bottom:4px}.actions{margin-top:6px}}
+</style></head><body><main><h1>✦ ミントと星屑の迷宮 ✦</h1><p class="sub">星屑旅団の剣士ミントと、ちいさな星空ローグライク</p><section class="panel"><div class="stats"><span>階層 <strong id="floor">1</strong></span><span>星屑 <strong id="stars">0</strong> ✦</span><span>HP <strong id="health">12/12</strong></span><span>攻撃 <strong id="atk">3</strong> / 防御 <strong id="def">0</strong></span><span>満腹 <strong id="food">100/100</strong></span></div><div class="hp"><div id="hpbar" style="width:100%"></div></div><div class="hp foodbar"><div id="foodbar" style="width:100%"></div></div><div id="equip" class="equip"></div><div id="conditions" class="equip">状態：正常</div><div id="board" class="board" role="grid" aria-label="ダンジョンの13かける13マス"></div><div class="status" id="status" aria-live="polite">ミント「星屑を集めに行こう！」</div><div class="controls" aria-label="移動"><span class="blank"></span><button data-dir="up" aria-label="上へ">▲</button><span class="blank"></span><button data-dir="left" aria-label="左へ">◀</button><button data-dir="wait" aria-label="一ターン待つ">・</button><button data-dir="right" aria-label="右へ">▶</button><span class="blank"></span><button data-dir="down" aria-label="下へ">▼</button><span class="blank"></span></div><div class="actions"><button id="bag" class="primary">🎒 持ち物</button><button id="gear">⚔️ 装備</button><button id="home">🏠 旅団の拠点・工房</button><button id="restart">最初から</button></div><p class="help">🧑‍🎤 ミント　🟢🦇🍄🦉🪨 敵　✦ 星屑　🍬 回復　🍞 食料　🎁 装備　🚪 階段<br>敵に向かって進むと攻撃。🎒 持ち物からパンや道具を使い、巻物を読む・道具を投げる操作ができる。槍装備時は敵をタップすると離れた敵も攻撃できる。行動で満腹度が1減る。毒は毎ターンダメージ、眠りは行動不能。腐ったパンにはご用心！装備と強化巻物は倒れても倉庫に残る！ 槍は正面2マスか斜め隣へ攻撃。届く敵をタップ！ ボスを倒して迷宮を踏破しよう！<br>PCは <span class="key">矢印</span> / <span class="key">WASD</span>、スマホは方向ボタンで操作。PCでは I キーで持ち物を開ける。</p></section><footer>1ファイル完結・通信不要・装備・強化値・巻物はこの端末に保存されます</footer></main><div id="overlay" class="modalbg hidden"><div class="modal"><div id="modalbody"></div><div class="choices" id="choices"></div></div></div><script>
+(()=>{'use strict';
+const N=13,DUNGEONS=[{name:"星降る森",floors:5,boss:"星喰いの大狼",icon:"🌿"},{name:"月影の洞窟",floors:8,boss:"月蝕の巨人",icon:"🌙"},{name:"流星の遺跡",floors:10,boss:"彗星の守護者",icon:"💫"},{name:"星の果ての迷宮",floors:15,boss:"虚空の星竜",icon:"🌌"}],TOTAL=5,$=id=>document.getElementById(id),boardEl=$('board'),rnd=n=>Math.floor(Math.random()*n),key=(x,y)=>y*N+x,xy=k=>[k%N,Math.floor(k/N)],dirs=[[0,-1],[1,0],[0,1],[-1,0]],distance=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y),SAVE='mint-labyrinth-v7-gear',BEST='mint-labyrinth-v4-best';
+const ITEMS=[
+{id:'sword0',name:'星灯りの剣',slot:'sword',atk:0,def:0},
+{id:'sword1',name:'月光の剣',slot:'sword',atk:1,def:0},
+{id:'sword2',name:'彗星の剣',slot:'sword',atk:2,def:0},
+{id:'sword3',name:'天の川の剣',slot:'sword',atk:3,def:0},
+{id:'sword4',name:'超新星の剣',slot:'sword',atk:4,def:0},
+{id:'spear0',name:'星針の槍',slot:'sword',atk:0,def:0,reach:true,note:'直線2マス・斜め1マス'},
+{id:'spear1',name:'三日月の槍',slot:'sword',atk:1,def:0,reach:true,note:'直線2マス・斜め1マス'},
+{id:'spear2',name:'流星の槍',slot:'sword',atk:2,def:0,reach:true,note:'直線2マス・斜め1マス'},
+{id:'spear3',name:'銀河の槍',slot:'sword',atk:3,def:0,reach:true,note:'直線2マス・斜め1マス'},
+{id:'spear4',name:'極星の槍',slot:'sword',atk:4,def:0,reach:true,note:'直線2マス・斜め1マス'},
+{id:'shield0',name:'三日月の盾',slot:'shield',atk:0,def:0},
+{id:'shield1',name:'星雲の盾',slot:'shield',atk:0,def:1},
+{id:'shield2',name:'流星の盾',slot:'shield',atk:0,def:2},
+{id:'shield3',name:'天球の盾',slot:'shield',atk:0,def:3},
+{id:'shield4',name:'白銀星の盾',slot:'shield',atk:0,def:4},
+{id:'charm0',name:'星のしおり',slot:'charm',atk:0,def:0},
+{id:'charm1',name:'北極星のブローチ',slot:'charm',atk:1,def:0},
+{id:'charm2',name:'月輪のペンダント',slot:'charm',atk:0,def:1},
+{id:'charm3',name:'毒よけの星環',slot:'charm',atk:0,def:0,effect:'poison',note:'毒を完全に防ぐ'},
+{id:'charm4',name:'暁の耳飾り',slot:'charm',atk:0,def:0,effect:'sleep',note:'眠りを完全に防ぐ'},
+{id:'charm5',name:'満ち月の首飾り',slot:'charm',atk:0,def:0,effect:'hunger',note:'満腹度の減少が半分'},
+{id:'rareSword',name:'天球の剣',slot:'sword',atk:5,def:0,rare:true,wide:true,note:'隣接8方向を攻撃'},
+{id:'rareSpear',name:'月虹の槍',slot:'sword',atk:5,def:0,rare:true,reach:true,long:true,note:'直線3マスと斜め2マス'},
+{id:'rareShield',name:'星守りの盾',slot:'shield',atk:0,def:5,rare:true,guard:true,note:'15%で被害を防ぐ'},
+{id:'rareCharm',name:'彗星のお守り',slot:'charm',atk:0,def:0,rare:true,effect:'leech',note:'敵撃破時15%でHP5回復'},
+{id:'rareCharm2',name:'星巡りの指輪',slot:'charm',atk:0,def:0,rare:true,effect:'spark',note:'攻撃時20%で追加の星撃'},
+{id:'rareCharm3',name:'星の王冠',slot:'charm',atk:0,def:0,rare:true,effect:'crown',note:'毒無効・満腹度減少半分'}];
+const byId=id=>ITEMS.find(v=>v.id===id),defaultGear=()=>({owned:['sword0','shield0','charm0'],equipped:{sword:'sword0',shield:'shield0',charm:'charm0'},enhance:{},scrolls:{weapon:0,shield:0},unlocked:0,cleared:[],trade:{niboshi:0,coin:0,stone:0,starKey:0}});
+const upgrade=id=>Math.max(0,Math.min(10,Number(G.enhance?.[id])||0));
+const labelGear=id=>`${byId(id).name}${upgrade(id)?' ＋'+upgrade(id):''}`;
+
+let G=defaultGear(),S=null,locked=false;const currentDungeon=()=>DUNGEONS[S?.dungeon??0];
+function loadGear(){try{let o=JSON.parse(localStorage.getItem(SAVE)||localStorage.getItem('mint-labyrinth-v6-gear')||localStorage.getItem('mint-labyrinth-v5-gear')||localStorage.getItem('mint-labyrinth-v4-gear')||localStorage.getItem('mint-labyrinth-v3-gear')||localStorage.getItem('mint-labyrinth-v2-gear'));if(o&&Array.isArray(o.owned)&&o.equipped&&['sword','shield','charm'].every(slot=>byId(o.equipped[slot])?.slot===slot&&o.owned.includes(o.equipped[slot]))){G={owned:[...new Set([...defaultGear().owned,...o.owned.filter(x=>!!byId(x))])],equipped:o.equipped,enhance:{},scrolls:{weapon:0,shield:0},unlocked:Math.max(0,Math.min(3,Number(o.unlocked)||0)),cleared:Array.isArray(o.cleared)?o.cleared.filter(x=>Number.isInteger(x)&&x>=0&&x<4):[]};for(const id of G.owned){if(byId(id).slot!=='charm')G.enhance[id]=Math.max(0,Math.min(10,Math.floor(Number(o.enhance?.[id])||0)))}G.scrolls.weapon=Math.max(0,Math.floor(Number(o.scrolls?.weapon)||0));G.scrolls.shield=Math.max(0,Math.floor(Number(o.scrolls?.shield)||0));G.trade=defaultGear().trade;for(const id of Object.keys(G.trade)){const count=o.trade?.[id];if(Number.isSafeInteger(count)&&count>=0)G.trade[id]=count;}}}catch(e){} }
+function saveGear(){try{localStorage.setItem(SAVE,JSON.stringify(G))}catch(e){}}
+function attack(){return 3+S.bonusAtk+Object.values(G.equipped).reduce((n,id)=>n+(byId(id)?.atk||0)+(byId(id)?.slot==='sword'?upgrade(id):0),0)}
+function defense(){return Object.values(G.equipped).reduce((n,id)=>n+(byId(id)?.def||0)+(byId(id)?.slot==='shield'?upgrade(id):0),0)}
+function setStatus(t){$('status').textContent=t}
+function near(x,y){return dirs.map(([dx,dy])=>({x:x+dx,y:y+dy})).filter(v=>v.x>=0&&v.y>=0&&v.x<N&&v.y<N)}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
+const ENEMY_TYPES={slime:{name:'星屑スライム',icon:'🟢',hp:3,damage:1},bat:{name:'月影コウモリ',icon:'🦇',hp:2,damage:1},mushroom:{name:'毒胞子キノコ',icon:'🍄',hp:5,damage:1,trait:'poison'},owl:{name:'夢見フクロウ',icon:'🦉',hp:4,damage:1,trait:'sleep'},golem:{name:'隕石ゴーレム',icon:'🪨',hp:10,damage:3}};
+function enemyPool(d,f){if(d===0)return f<2?['slime']:f<3?['slime','bat']:['slime','bat','mushroom'];if(d===1)return ['bat','mushroom','slime','golem'];if(d===2)return ['bat','owl','mushroom','golem'];return ['owl','golem','bat','mushroom','slime']}
+function createEnemy(kind,x,y,f,d,boss=false){if(boss)return{x,y,kind:'boss',name:DUNGEONS[d].boss,icon:['🐺','🌘','🛡️','🐉'][d],hp:20+d*15,maxHp:20+d*15,damage:3+d*2,trait:d===1?'poison':d>=2?'sleep':null,boss:true,windup:false};let t=ENEMY_TYPES[kind];return{x,y,kind,name:t.name,icon:t.icon,hp:t.hp+Math.floor(f/3)+d*2,maxHp:t.hp+Math.floor(f/3)+d*2,damage:t.damage+Math.floor(d/2),trait:t.trait||null}}
+const SUPPLIES={
+ potion:{name:'星のあめ',icon:'🍬',heal:6},herb:{name:'薬草',icon:'🌿',heal:20},
+ goodHerb:{name:'良い薬草',icon:'🌿',heal:50},greatHerb:{name:'すごい薬草',icon:'🌿',heal:100},
+ bread:{name:'星パン',icon:'🍞',food:50},feast:{name:'美味しすぎるパン',icon:'🥐',food:200},
+ rotten:{name:'腐った星パン',icon:'🥀',food:15},rareBread:{name:'異様に美味いパン',icon:'🥖',food:200},
+ antidote:{name:'毒消し草',icon:'🌱'},sleepDrink:{name:'眠気防止ドリンク',icon:'🍵'},
+ poisonDrink:{name:'毒よけドリンク',icon:'🧃'},
+ sleepScroll:{name:'眠りの巻物',icon:'📜',effect:'sleep'},poisonScroll:{name:'毒の巻物',icon:'📜',effect:'poison'},
+ gale:{name:'暴風の巻物',icon:'📜',effect:'gale'},blind:{name:'目くらましの巻物',icon:'📜',effect:'confused'},
+ meteor:{name:'流星雨の巻物',icon:'📜',effect:'meteor'}
+};
+const TREASURES={
+ niboshi:{name:'にぼし',icon:'🐟'},coin:{name:'小判',icon:'🪙'},stone:{name:'妙にきれいな石',icon:'💎'},starKey:{name:'星印の鍵',icon:'🗝️'}
+};
+const TILES={
+ exit:['🚪','階段'],star:['✦','星屑'],gear:['🎁','装備の宝箱'],scroll:['📜','強化の巻物'],
+ cat:['🐈','招き猫'],merchant:['🧑‍🌾','行商人'],researcher:['🧑‍🔬','星の研究者'],
+ vault:['🔐','星印の宝物庫'],rareGear:['🎁','レア装備の宝箱'],pack:['🎒','持ち物枠の拡張']
+};
+function tileInfo(id){
+ const item=SUPPLIES[id]||TREASURES[id];
+ return item?[item.icon,item.name]:TILES[id];
+}
+function generate(f,d){
+ const grid=Array(N*N).fill(1),roomAt=Array(N*N).fill(-1);
+ const rooms=Array.from({length:4},(_,i)=>{
+  const x=1+(i%2)*6+rnd(2),y=1+Math.floor(i/2)*6+rnd(2),w=Math.min(4+rnd(2),N-1-x),h=Math.min(4+rnd(2),N-1-y),tiles=[];
+  for(let yy=y;yy<y+h;yy++)for(let xx=x;xx<x+w;xx++){
+   const k=key(xx,yy);grid[k]=0;roomAt[k]=i;tiles.push(k);
+  }
+  return {x:x+Math.floor(w/2),y:y+Math.floor(h/2),tiles};
+ });
+ const links=shuffle([[0,1],[0,2],[1,3],[2,3]]).slice(0,3);
+ for(const [a,b] of links){
+  let {x,y}=rooms[a];const target=rooms[b];
+  while(x!==target.x){x+=Math.sign(target.x-x);grid[key(x,y)]=0}
+  while(y!==target.y){y+=Math.sign(target.y-y);grid[key(x,y)]=0}
+ }
+ const player={x:rooms[0].x,y:rooms[0].y};
+ const exit=key(rooms[3].x,rooms[3].y),contents={[exit]:'exit'},enemies=[];
+ const available=shuffle(rooms.flatMap(room=>room.tiles).filter(k=>k!==exit&&distance(player,{x:xy(k)[0],y:xy(k)[1]})>2));
+ const pool=enemyPool(d,f),bossFloor=f===DUNGEONS[d].floors;
+ function take(room){
+  const i=room===undefined?available.length-1:available.findIndex(k=>roomAt[k]===room);
+  return i<0?undefined:available.splice(i,1)[0];
+ }
+ function place(type,room){
+  const k=take(room);if(k!==undefined)contents[k]=type;
+ }
+ function spawn(room,boss=false,exclude=-1){
+  if(room===undefined&&exclude>=0){
+   const eligible=[0,1,2,3].filter(i=>i!==exclude&&available.some(k=>roomAt[k]===i));
+   if(!eligible.length)return;
+   room=eligible[rnd(eligible.length)];
+  }
+  const k=take(room);if(k===undefined)return;
+  const [x,y]=xy(k);enemies.push(createEnemy(pool[rnd(pool.length)],x,y,f,d,boss));
+ }
+ if(bossFloor)spawn(3,true);
+ const houseRoom=!bossFloor&&rnd(100)<5?1+rnd(2):-1;
+ if(houseRoom>=0){
+  for(let i=5+rnd(4);i>0;i--)spawn(houseRoom);
+  for(const type of ['gear','scroll','herb',...Array.from({length:rnd(3)},()=>rnd(2)?'goodHerb':'meteor')])place(type,houseRoom);
+ }
+ for(let i=0;i<2+Math.floor(f/3)+d;i++)spawn(undefined,false,houseRoom);
+ const supplies=Object.keys(SUPPLIES).filter(id=>!['potion','bread','feast','rotten','rareBread'].includes(id));
+ for(const type of ['star','star','star','star','potion','herb','bread','feast','rotten','gear',
+  supplies[rnd(supplies.length)],supplies[rnd(supplies.length)],supplies[rnd(supplies.length)]])place(type);
+ if(rnd(100)<65)place('scroll');
+ if(rnd(100)<8)place('rareBread');
+ if(rnd(100)<12)place('pack');
+ if(!bossFloor){
+  if(f%4===1){place('niboshi');place('cat')}
+  if(f%4===2)place('merchant');
+  if(f%4===3){place('researcher');if((f===3&&d===0)||rnd(3)===0)place('stone')}
+  if(f%4===0)place('vault');
+ }
+ return {grid,roomAt,rooms,contents,enemies,exit,seen:new Set(),player,houseRoom,houseSeen:false,stock:supplies[rnd(supplies.length)]};
+}
+function showVisible(){const {player,seen}=S.map;for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(Math.max(Math.abs(player.x-x),Math.abs(player.y-y))<=2)seen.add(key(x,y))}
+function render(){if(!S)return;showVisible();$('floor').textContent=S.floor+' / '+currentDungeon().floors+'階';$('stars').textContent=S.stars;$('health').textContent=`${Math.max(0,S.hp)}/${S.maxHp}`;$('atk').textContent=attack();$('def').textContent=defense();$('food').textContent=`${S.food}/${S.maxFood}`;$('conditions').textContent=`状態：${S.poison>0?'☠️ 毒 残り'+S.poison+'ターン':'正常'}${S.sleep>0?' ／ 💤 眠り 残り'+S.sleep+'ターン':''}${S.guardPoison?' ／ 毒予防 '+S.guardPoison:''}${S.guardSleep?' ／ 眠り予防 '+S.guardSleep:''}`;$('hpbar').style.width=`${Math.max(0,100*S.hp/S.maxHp)}%`;$('foodbar').style.width=`${100*S.food/S.maxFood}%`;
+$('bag').textContent='🎒 持ち物 '+usedSlots()+'/'+S.capacity;
+$('equip').textContent=['sword','shield','charm'].map(slot=>labelGear(G.equipped[slot])).join(' ／ ')+` ／ 巻物：武器${G.scrolls.weapon}・盾${G.scrolls.shield}`;
+boardEl.innerHTML='';for(let y=0;y<N;y++)for(let x=0;x<N;x++){let k=key(x,y),t=document.createElement('div');t.className='tile';t.setAttribute('role','gridcell');let seen=S.map.seen.has(k),visible=Math.max(Math.abs(S.map.player.x-x),Math.abs(S.map.player.y-y))<=2;if(!seen)t.classList.add('unseen');else if(S.map.grid[k]){t.classList.add('wall');t.textContent=visible?'◆':''}else{t.classList.add(visible?'floor':'dark');let c=S.map.contents[k];if(visible){if(S.map.player.x===x&&S.map.player.y===y){t.classList.add('player');t.textContent='🧑‍🎤';t.setAttribute('aria-label','ミント')}else if(S.map.enemies.some(e=>e.x===x&&e.y===y)){let e=S.map.enemies.find(e=>e.x===x&&e.y===y);t.textContent=e.icon;t.title=e.name;t.setAttribute('aria-label',e.name+'。タップして攻撃');t.classList.add('enemy');t.dataset.x=x;t.dataset.y=y;t.tabIndex=0}else if(c){const [icon,label]=tileInfo(c);t.textContent=icon;t.title=label;t.setAttribute('aria-label',label)}}else if(c==='exit')t.textContent='◦'}boardEl.appendChild(t)}}
+function modal(title,description,buttons){locked=true;$('choices').classList.remove('directions');$('overlay').classList.remove('hidden');$('modalbody').replaceChildren();let h=document.createElement('h2');h.textContent=title;let p=document.createElement('p');p.innerHTML=description;$('modalbody').append(h,p);$('choices').replaceChildren();for(const b of buttons){let el=document.createElement('button');el.textContent=b.text;el.className=b.primary?'primary':'';el.onclick=()=>{$('overlay').classList.add('hidden');locked=false;b.action?.()};$('choices').appendChild(el)}}
+function newRun(d=0){S={dungeon:d,floor:1,hp:12,maxHp:12,bonusAtk:0,bag:{potion:1,bread:1},capacity:30,food:100,maxFood:100,guardPoison:0,guardSleep:0,ended:false,poison:0,sleep:0,sleepImmune:0,stars:0,turn:0,map:generate(1,d)};locked=false;$('overlay').classList.add('hidden');setStatus('ミント「'+currentDungeon().name+'へ出発だよ！」');render()}
+function endGame(win){if(S.ended)return;S.ended=true;let best=0;try{best=Number(localStorage.getItem(BEST))||0;if(S.stars>best)localStorage.setItem(BEST,S.stars)}catch(e){}
+let extra='';if(win){if(!G.cleared.includes(S.dungeon))G.cleared.push(S.dungeon);G.unlocked=Math.max(G.unlocked,Math.min(3,S.dungeon+1));G.scrolls.weapon++;G.scrolls.shield++;extra='ボス討伐報酬：武器・盾の強化巻物を各1枚！';if(rnd(100)<30){extra+=' '+acquireGear(true)}saveGear()}
+modal(win?'✦ '+currentDungeon().name+'を踏破！ ✦':'✧ ミントはひと休み ✧',`${win?currentDungeon().boss+'を倒した！':'今回はここまで。'}<br>集めた星屑：<b>${S.stars}</b>個／最高：<b>${Math.max(best,S.stars)}</b>個<br>${extra}<br><b>装備・巻物は持ち越し。食料・回復薬はリセット。</b>`,[{text:'旅団の拠点へ',primary:true,action:openHome},{text:'同じ迷宮に再挑戦',action:()=>newRun(S.dungeon)}])}
+function nextFloor(){if(S.ended)return;if(S.map.enemies.some(e=>e.boss)){setStatus('ボスを倒してから階段へ！');return}if(S.floor>=currentDungeon().floors){endGame(true);return}S.floor++;S.hp=Math.min(S.maxHp,S.hp+3);S.food=Math.min(S.maxFood,S.food+15);S.map=generate(S.floor,S.dungeon);render();modal(`✦ ${S.floor}階に到着 ✦`,'星の力をひとつ選ぼう！',[{text:'⚔️ 剣の腕前（今回の攻撃＋1）',action:()=>{S.bonusAtk++;setStatus('ミントの剣がきらりと輝いた！');render()}},{text:'💚 旅支度（最大HP＋4・回復）',action:()=>{S.maxHp+=4;S.hp+=4;render()}},{text:'🍞 星パン1個',action:()=>{if(!addItem('bread')){S.map.contents[key(S.map.player.x,S.map.player.y)]='bread';setStatus('持ち物がいっぱい。星パンを足元に置いた。')}render()}}])}
+function acquireGear(forceRare=false){let pool=ITEMS.filter(i=>!G.owned.includes(i.id)&&(!i.id.endsWith('0')||i.id==='spear0')&&(forceRare?i.rare:(!i.rare||rnd(100)<(S.dungeon+1)*3)));
+if(!pool.length){S.stars+=5;return '宝箱は星屑5個に変わった！'}let item=pool[rnd(pool.length)];G.owned.push(item.id);saveGear();return `${item.rare?'🌟 レア装備！ ':'🌟 '}「${item.name}」を入手！ 倉庫に保存された。`}
+function enemyTurns(){let damage=0,effects=[],p=S.map.player;for(let e of S.map.enemies){
+if(e.guardPoison>0)e.guardPoison--;if(e.guardSleep>0)e.guardSleep--;
+if(e.poison>0){e.poison--;e.hp-=Math.max(1,Math.ceil(e.maxHp*.05));if(e.hp<=0){effects.push(kill(e));continue}}
+if(e.sleep>0){e.sleep--;e.windup=false;continue}
+if(e.confused>0){
+ e.confused--;e.windup=false;
+ const moves=near(e.x,e.y).filter(v=>clearLine(v.x,v.y)&&!enemyAt(v.x,v.y)&&(v.x!==p.x||v.y!==p.y));
+ if(!e.boss&&moves.length)Object.assign(e,moves[rnd(moves.length)]);
+ continue;
+}
+const dist=distance(e,p);if(e.boss&&e.windup){e.windup=false;if((e.x===p.x||e.y===p.y)&&Array.from({length:Math.max(0,dist-1)},(_,i)=>clearLine(e.x+Math.sign(p.x-e.x)*(i+1),e.y+Math.sign(p.y-e.y)*(i+1))).every(Boolean)){let hit=Math.max(1,e.damage+3-defense());if(byId(G.equipped.shield)?.guard&&rnd(100)<15)hit=0;S.hp-=hit;damage+=hit;effects.push(e.name+'の星光が炸裂！')}else effects.push(e.name+'の大技をかわした！');continue}
+if(e.boss&&dist<=2&&rnd(100)<35){e.windup=true;effects.push('⚠️ '+e.name+'が星の力をためている！');continue}
+if(dist===1){let hit=Math.max(1,e.damage-defense());if(byId(G.equipped.shield)?.guard&&rnd(100)<15)hit=0;S.hp-=hit;damage+=hit;
+if(e.trait==='poison'&&rnd(100)<25){if(poisonProtected())effects.push('装飾品が毒を防いだ！');else{S.poison=Math.max(S.poison,4);effects.push('毒を受けた！')}}
+if(e.trait==='sleep'&&S.sleepImmune===0&&rnd(100)<18){if(S.guardSleep>0||byId(G.equipped.charm)?.effect==='sleep')effects.push('耳飾りが眠りを防いだ！');else{S.sleep=Math.max(S.sleep,1+rnd(2));effects.push('眠ってしまった！')}}continue}
+if(dist>4)continue;if(e.kind==='golem'&&S.turn%2===1)continue;
+let moves=near(e.x,e.y).filter(v=>!S.map.grid[key(v.x,v.y)]&&!(v.x===p.x&&v.y===p.y)&&!S.map.enemies.some(o=>o!==e&&o.x===v.x&&o.y===v.y));moves.sort((a,b)=>distance(a,p)-distance(b,p));if(moves.length&&distance(moves[0],p)<dist&&rnd(100)<(e.kind==='bat'?95:75)){e.x=moves[0].x;e.y=moves[0].y}
+}return {damage,effects}}
+function tick(msg){
+ if(S.ended)return;
+ S.turn++;
+ // Charm reduces hunger to one point every two actions.
+ const slow=['hunger','crown'].includes(byId(G.equipped.charm)?.effect);
+ if(!slow||S.turn%2===0)S.food=Math.max(0,S.food-1);
+ if(S.food===0){S.hp-=1;msg+=' 空腹でHP-1！'}
+ if(S.poison>0){let d=Math.max(1,Math.ceil(S.maxHp*0.05));S.hp-=d;S.poison--;msg+=` 毒でHP-${d}！`}
+ if(S.hp<=0){setStatus(msg);render();endGame(false);return}
+ if(S.sleepImmune>0)S.sleepImmune--;const r=enemyTurns();if(S.guardPoison>0)S.guardPoison--;if(S.guardSleep>0)S.guardSleep--;if(r.damage)msg+=` 敵から${r.damage}ダメージ！`;
+ if(r.effects.length)msg+=' '+r.effects.join(' ');
+ setStatus(msg);render();if(S.hp<=0)endGame(false)
+}
+function isSpear(){return !!byId(G.equipped.sword)?.reach}
+function clearLine(x,y){return x>=0&&y>=0&&x<N&&y<N&&!S.map.grid[key(x,y)]}
+function canStrike(enemy){
+ const p=S.map.player,dx=enemy.x-p.x,dy=enemy.y-p.y,ax=Math.abs(dx),ay=Math.abs(dy);
+ if(ax+ay===1)return true;
+ const weap=byId(G.equipped.sword);if(ax===1&&ay===1&&weap?.wide)return clearLine(p.x+Math.sign(dx),p.y)||clearLine(p.x,p.y+Math.sign(dy));
+ if(!isSpear())return false;
+ if((ax===2&&ay===0)||(ay===2&&ax===0))return clearLine(p.x+Math.sign(dx),p.y+Math.sign(dy));
+ if(ax===1&&ay===1)return clearLine(p.x+Math.sign(dx),p.y)||clearLine(p.x,p.y+Math.sign(dy));
+ if(weap?.long&&((ax===3&&ay===0)||(ay===3&&ax===0)))return [1,2].every(i=>clearLine(p.x+Math.sign(dx)*i,p.y+Math.sign(dy)*i));
+ if(weap?.long&&ax===2&&ay===2)return clearLine(p.x+Math.sign(dx),p.y+Math.sign(dy));
+ return false;
+}
+function strike(enemy){
+ const power=attack(),wide=byId(G.equipped.sword)?.wide;
+ const targets=wide?S.map.enemies.filter(canStrike):[enemy];
+ let message=(wide?'天球の剣':isSpear()?'星槍':'星剣')+'！ '+power+'ダメージ。';
+ for(const target of targets){
+  target.hp-=power;
+  if(byId(G.equipped.charm)?.effect==='spark'&&rnd(100)<20){target.hp-=2;message+=' 星撃で追加2ダメージ！'}
+  if(target.hp<=0)message+=' '+kill(target);
+ }
+ tick(message);
+}
+function attackAt(x,y){
+ if(!S||locked||S.ended)return;
+ if(S.sleep>0){S.sleep--;if(S.sleep===0)S.sleepImmune=3;tick('ミントは眠っていて攻撃できない……');return}
+ const enemy=S.map.enemies.find(e=>e.x===x&&e.y===y);
+ if(!enemy)return;
+ if(!canStrike(enemy)){setStatus(isSpear()?'槍の間合いの外、または壁に遮られている！':'剣は上下左右の隣にしか届かない！');return}
+ strike(enemy);
+}
+boardEl.addEventListener('click',event=>{const tile=event.target.closest('.enemy');if(tile)attackAt(Number(tile.dataset.x),Number(tile.dataset.y))});
+boardEl.addEventListener('keydown',event=>{if((event.key==='Enter'||event.key===' ')&&event.target.matches('.enemy')){event.preventDefault();attackAt(Number(event.target.dataset.x),Number(event.target.dataset.y))}});
+function step(dx,dy){
+ if(!S||locked||S.ended||loseTurnToSleep())return;
+ const p=S.map.player,x=p.x+dx,y=p.y+dy;
+ if(!clearLine(x,y)){setStatus('ミント「この先は通れないみたい」');return}
+ const adjacentEnemy=enemyAt(x,y),far=enemyAt(x+dx,y+dy);
+ if(adjacentEnemy){strike(adjacentEnemy);return}
+ if(isSpear()&&far&&canStrike(far)){strike(far);return}
+ const position=key(x,y),item=S.map.contents[position];
+ if(item==='exit'){nextFloor();return}
+ if(['cat','merchant','researcher','vault'].includes(item)){tradeAt(item,position);return}
+ p.x=x;p.y=y;
+ let message='迷宮を進んだ。';
+ if(item){
+  let picked=true;
+  if(item==='star'){S.stars+=2;message='星屑＋2 ✦'}
+  else if(item==='gear'||item==='rareGear')message=acquireGear(item==='rareGear');
+  else if(item==='scroll'){
+   const type=rnd(2)?'weapon':'shield';G.scrolls[type]++;saveGear();
+   message=(type==='weapon'?'武器':'盾')+'強化の巻物を拾った！';
+  }else if(item==='pack'){
+   S.capacity=Math.min(50,S.capacity+5);message='持ち物の上限は'+S.capacity+'枠。';
+  }else if(TREASURES[item]){
+   G.trade[item]++;saveGear();message=TREASURES[item].name+'を拾った！ 倉庫に保存された。';
+  }else if(addItem(item))message=SUPPLIES[item].name+'を拾った！';
+  else{picked=false;message='持ち物がいっぱい。道具は床に残した。'}
+  if(picked)delete S.map.contents[position];
+ }
+ if(!S.map.houseSeen&&S.map.houseRoom>=0&&S.map.roomAt[position]===S.map.houseRoom){
+  S.map.houseSeen=true;message='⚠️ モンスターハウスだ！ '+message;
+ }
+ tick(message);
+}
+function usedSlots(){
+ return Object.values(S.bag).reduce((total,count)=>total+Math.ceil(count/5),0);
+}
+function addItem(id){
+ const count=S.bag[id]||0;
+ if(count%5===0&&usedSlots()>=S.capacity)return false;
+ S.bag[id]=count+1;return true;
+}
+function spendItem(id){
+ if(--S.bag[id]===0)delete S.bag[id];
+}
+function loseTurnToSleep(){
+ if(S.sleep<=0)return false;
+ S.sleep--;if(!S.sleep)S.sleepImmune=3;
+ tick('ミントは眠っていて動けない……');return true;
+}
+function enemyAt(x,y){return S.map.enemies.find(enemy=>enemy.x===x&&enemy.y===y)}
+function kill(enemy){
+ S.map.enemies=S.map.enemies.filter(value=>value!==enemy);
+ S.stars+=enemy.boss?10:1;
+ if(byId(G.equipped.charm)?.effect==='leech'&&rnd(100)<15)S.hp=Math.min(S.maxHp,S.hp+5);
+ return enemy.boss?'ボス撃破！ 星屑＋10！':'敵を倒して星屑＋1！';
+}
+function affectEnemy(id,enemy,dx,dy){
+ const supply=SUPPLIES[id];
+ if(supply.heal){enemy.hp=Math.min(enemy.maxHp,enemy.hp+supply.heal);return 'HPが回復した。'}
+ if(id==='antidote'){enemy.poison=0;return '毒が消えた。'}
+ if(id==='sleepDrink'||id==='poisonDrink'){
+  enemy[id==='sleepDrink'?'guardSleep':'guardPoison']=30;return '状態異常の予防効果がついた。';
+ }
+ switch(supply.effect||(id==='rotten'?'poison':'')){
+ case 'sleep': if(!enemy.guardSleep)enemy.sleep=enemy.boss?1:3;return enemy.guardSleep?'眠りを防いだ。':'眠った。';
+ case 'poison': if(!enemy.guardPoison)enemy.poison=enemy.boss?2:4;return enemy.guardPoison?'毒を防いだ。':'毒になった。';
+ case 'confused': enemy.confused=enemy.boss?1:4;return '目がくらんだ。';
+ case 'meteor': enemy.hp-=enemy.boss?8:12;return enemy.hp<=0?kill(enemy):'流星が命中！';
+ case 'gale':
+  if(enemy.boss){enemy.hp-=3;return enemy.hp<=0?kill(enemy):'暴風で3ダメージ！'}
+  for(let i=0;i<3;i++){
+   const x=enemy.x+dx,y=enemy.y+dy;
+   if(!(dx||dy)||!canTravel(enemy.x,enemy.y,dx,dy)||enemyAt(x,y)||(x===S.map.player.x&&y===S.map.player.y))break;
+   enemy.x=x;enemy.y=y;
+  }
+  return '暴風に吹き飛ばされた。';
+ default:return '特別な効果はなかった。';
+ }
+}
+function useItem(id){
+ if(!S.bag[id]||S.ended||loseTurnToSleep())return;
+ const item=SUPPLIES[id],p=S.map.player;
+ if(item.heal&&S.hp>=S.maxHp){setStatus('HPは満タン。道具は使わなかった。');return}
+ if(item.food&&id!=='rareBread'&&S.food>=S.maxFood){setStatus('お腹はいっぱい。パンは食べなかった。');return}
+ let msg=item.name+'を使った。';
+ if(item.effect){
+  const room=S.map.roomAt[key(p.x,p.y)];
+  const targets=S.map.enemies.filter(e=>room>=0?S.map.roomAt[key(e.x,e.y)]===room:distance(e,p)<=1);
+  if(!targets.length){setStatus('範囲内に敵がいない。巻物は使わなかった。');return}
+  msg+=' '+targets.map(e=>affectEnemy(id,e,Math.sign(e.x-p.x),Math.sign(e.y-p.y))).join(' ');
+ }else if(item.heal)S.hp=Math.min(S.maxHp,S.hp+item.heal);
+ else if(item.food){
+  if(id==='rareBread')S.maxFood=Math.min(200,S.maxFood+10);
+  S.food=Math.min(S.maxFood,S.food+item.food);
+  if(id==='rotten'&&!poisonProtected())S.poison=4;
+ }else if(id==='antidote')S.poison=0;
+ else if(id==='sleepDrink')S.guardSleep=30;
+ else if(id==='poisonDrink')S.guardPoison=30;
+ spendItem(id);tick(msg);
+}
+function poisonProtected(){return S.guardPoison>0||['poison','crown'].includes(byId(G.equipped.charm)?.effect)}
+function canTravel(x,y,dx,dy){
+ return clearLine(x+dx,y+dy)&&(!dx||!dy||clearLine(x+dx,y)||clearLine(x,y+dy));
+}
+function throwItem(id,dx,dy){
+ if(!S.bag[id]||S.ended||loseTurnToSleep())return;
+ let {x,y}=S.map.player,landing,enemy;
+ for(let i=0;i<5&&canTravel(x,y,dx,dy);i++){
+  x+=dx;y+=dy;
+  enemy=enemyAt(x,y);if(enemy)break;
+  const position=key(x,y);if(!S.map.contents[position])landing=position;
+ }
+ if(!enemy&&landing===undefined){setStatus('投げられる場所がない。道具は手元に残った。');return}
+ spendItem(id);
+ if(enemy){tick(enemy.name+'に命中。'+affectEnemy(id,enemy,dx,dy));return}
+ S.map.contents[landing]=id;tick(SUPPLIES[id].name+'が落ちた。あとで拾い直せる。');
+}
+function openBag(){
+ if(S.ended||locked)return;
+ const buttons=Object.keys(S.bag).map(id=>({text:SUPPLIES[id].icon+' '+SUPPLIES[id].name+' ×'+S.bag[id],action:()=>{
+  modal(SUPPLIES[id].name,'',[
+   {text:'使う',action:()=>useItem(id)},
+   {text:'投げる方向を選ぶ',action:()=>{
+    const directions=[[-1,-1,'↖'],[0,-1,'↑'],[1,-1,'↗'],[-1,0,'←'],[1,0,'→'],[-1,1,'↙'],[0,1,'↓'],[1,1,'↘']];
+    modal('投げる方向','最大5マス。投げると1ターン進む。',[
+     ...directions.map(([dx,dy,label])=>({text:label,action:()=>throwItem(id,dx,dy)})),
+     {text:'持ち物に戻る',action:openBag}
+    ]);$('choices').classList.add('directions');
+   }},
+   {text:'持ち物に戻る',action:openBag}
+  ]);
+ }}));
+ buttons.push({text:'閉じる',action:render});
+ modal('🎒 持ち物',usedSlots()+' / '+S.capacity+'枠（同じ道具は5個まで1枠）<br>'+treasureText(),buttons);
+}
+function treasureText(){
+ return Object.entries(TREASURES).map(([id,item])=>item.name+' ×'+(G.trade[id]||0)).join(' ／ ');
+}
+function tradeAt(type,position){
+ const exchange={
+  cat:['🐈 招き猫','にぼしをくれるなら、小判をひとつあげるにゃ。','niboshi','coin'],
+  merchant:['🧑‍🌾 行商人','小判ひとつで「'+SUPPLIES[S.map.stock].name+'」と交換するよ。','coin',S.map.stock],
+  researcher:['🧑‍🔬 星の研究者','ムムッ！ その石のエネルギー透過率は……。研究の礼に、この鍵をどうぞ。私には不要なものだ。','stone','starKey'],
+  vault:['🔐 星印の宝物庫','星印の鍵を使って宝物庫を開ける。','starKey','vault']
+ }[type];
+ const [title,message,cost,reward]=exchange;
+ const buttons=[{text:'離れる',action:render}];
+ if(G.trade[cost]){
+  buttons.unshift({text:type==='vault'?'鍵を使う':'交換する',primary:true,action:()=>{
+   if(type==='merchant'&&!addItem(reward)){setStatus('持ち物がいっぱい。小判は使わなかった。');return}
+   if(type==='vault'){
+    const room=S.map.roomAt[position],empty=S.map.rooms[room].tiles.filter(k=>!S.map.contents[k]&&!enemyAt(...xy(k))&&k!==position);
+    if(empty.length<3){setStatus('宝物を置く場所がない。部屋を空けてから開けよう。');return}
+    ['rareGear','scroll','greatHerb'].forEach((item,i)=>{S.map.contents[empty[i]]=item});
+   }else if(type!=='merchant')G.trade[reward]++;
+   G.trade[cost]--;saveGear();delete S.map.contents[position];
+   tick(type==='vault'?'宝物庫が開いた！ 宝物が3つ現れた。':'交換が完了した！');
+  }});
+ }
+ modal(title,message+(G.trade[cost]?'':'<br>必要なもの：'+TREASURES[cost].name),buttons);
+}
+function openGear(){if(!S||locked)return;let buttons=[];for(const slot of ['sword','shield','charm']){const label={sword:'⚔️ 剣・槍',shield:'🛡️ 盾',charm:'💍 アクセサリー'}[slot];for(const id of G.owned.filter(id=>byId(id).slot===slot)){let i=byId(id),on=G.equipped[slot]===id;buttons.push({text:`${label} ${labelGear(id)}（攻${i.atk+(i.slot==='sword'?upgrade(id):0)}／防${i.def+(i.slot==='shield'?upgrade(id):0)}${i.note?'・'+i.note:''}${i.rare?'・★レア':''}）${on?' ✔装備中':''}`,action:()=>{G.equipped[slot]=id;saveGear();render();setStatus(`${labelGear(id)}を装備した！`)}})}}buttons.push({text:'閉じる',action:render});modal('🎒 ミントの装備倉庫','持っている剣・槍・盾・アクセサリーを選んで装備。<br>倉庫の装備はゲームオーバー後も残るでヤンス。',buttons)}
+function chooseDungeon(){let buttons=DUNGEONS.map((d,i)=>({text:`${d.icon} ${d.name}（全${d.floors}階）${i>G.unlocked?' 🔒未開放':G.cleared.includes(i)?' ✓踏破済':''}`,action:()=>{if(i>G.unlocked){chooseDungeon();return}newRun(i)}}));buttons.push({text:'拠点へ戻る',action:openHome});modal('🗺️ 迷宮を選ぶ','ボスを倒すと次の迷宮が開放！',buttons)}
+function openHome(){
+ const intro=`冒険で見つけた装備と巻物は次の冒険にも残る。<br>開放済み迷宮：${G.unlocked+1}/4、踏破：${G.cleared.length}/4。<br>📜 武器強化：${G.scrolls.weapon}枚 ／ 🛡️ 盾強化：${G.scrolls.shield}枚<br>装備ごとに最大＋10まで強化できる。<br>${treasureText()}`;
+ modal('🏠 星屑旅団の拠点',intro,[
+ {text:'⚒️ 星の工房で装備を強化',primary:true,action:openForge},
+ {text:'🎒 装備倉庫を開く',action:openGear},
+ {text:'🗺️ 迷宮を選んで出発',action:chooseDungeon},
+ ...(S.ended?[]:[{text:'迷宮の途中に戻る',action:render}])
+ ]);
+}
+function openForge(){
+ let buttons=[];
+ for(const id of G.owned){const item=byId(id);if(!item||item.slot==='charm')continue;
+ const type=item.slot==='shield'?'shield':'weapon',count=G.scrolls[type],level=upgrade(id),full=level>=10;
+ buttons.push({text:`${item.slot==='shield'?'🛡️':'⚔️'} ${labelGear(id)} → ${full?'強化上限':`＋${level+1}`}（${type==='weapon'?'武器':'盾'}の巻物${count}枚）`,action:()=>{
+ if(full||count<1){setStatus(full?'この装備は＋10で強化上限！':'巻物が足りない！');openForge();return}
+ G.scrolls[type]--;G.enhance[id]=level+1;saveGear();render();setStatus(`${item.name}を＋${level+1}に強化！`);openForge();
+ }});
+ }
+ buttons.push({text:'拠点へ戻る',action:openHome});
+ modal('⚒️ 星の工房',`巻物1枚で好きな装備を＋1強化。<br>武器・槍は攻撃＋1、盾は防御＋1。<br>📜 武器 ${G.scrolls.weapon}枚 ／ 🛡️ 盾 ${G.scrolls.shield}枚<br>強化は装備ごとに最大＋10、ゲームオーバーでも残る。`,buttons);
+}
+document.querySelectorAll('[data-dir]').forEach(b=>b.addEventListener('click',()=>{let d=b.dataset.dir;if(d==='wait'){if(!S||locked||S.ended)return;if(S.sleep>0){S.sleep--;if(S.sleep===0)S.sleepImmune=3;tick('ミントは眠っていて動けない……')}else tick('ミントは少し様子を見た。')}else{step(...{up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[d])}}));document.addEventListener('keydown',e=>{let v={ArrowUp:[0,-1],w:[0,-1],ArrowDown:[0,1],s:[0,1],ArrowLeft:[-1,0],a:[-1,0],ArrowRight:[1,0],d:[1,0]}[e.key];if(v){e.preventDefault();step(...v)}else if(e.key==='i'){e.preventDefault();openBag()}});
+$('bag').onclick=openBag;$('gear').onclick=openGear;$('home').onclick=openHome;$('restart').onclick=()=>{if(!S||locked)return;modal('新しい冒険を始める？','今回の食料・回復薬はリセット。装備・強化値・強化巻物は倉庫に残るでヤンス。',[{text:'新しい冒険へ',primary:true,action:()=>newRun(S.dungeon)},{text:'戻る',action:render}])};loadGear();newRun();openHome();
+})();
+</script></body></html>
