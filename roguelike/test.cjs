@@ -21,7 +21,7 @@ const env={assert,document,console,localStorage:{getItem:k=>stored.get(k)??null,
 const script=html.split('<script>')[1].split('</script>')[0];
 const tests=`
 const click=text=>[...$('choices').children].find(button=>button.textContent.includes(text)).onclick();
-let houses=0,roomsSampled=0,lootRoomsSampled=0;const roomCounts=new Set(),lootDistribution=new Map();
+let houses=0,roomsSampled=0,lootRoomsSampled=0;const roomCounts=new Set(),lootDistribution=new Map(),startSlots=new Set();
 for(let iteration=0;iteration<450;iteration++){
  for(let d=0;d<DUNGEONS.length;d++){
   const f=iteration%DUNGEONS[d].floors+1,m=generate(f,d);
@@ -29,14 +29,15 @@ for(let iteration=0;iteration<450;iteration++){
   roomCounts.add(m.rooms.length);
   assert.equal(m.roomLinks.length,m.rooms.length-1);
   assert.ok(m.exitDepth>=3);
-  const start=key(m.player.x,m.player.y),visited=new Set([start]),queue=[start];
+  startSlots.add(Math.floor(m.player.x/6)+3*Math.floor(m.player.y/6));
+  const start=key(m.player.x,m.player.y),visited=new Set([start]),queue=[start],walking=new Map([[start,0]]);
   for(let i=0;i<queue.length;i++){
    for(const v of near(...xy(queue[i]))){
-    const k=key(v.x,v.y);if(!m.grid[k]&&!visited.has(k)){visited.add(k);queue.push(k)}
+    const k=key(v.x,v.y);if(!m.grid[k]&&!visited.has(k)){visited.add(k);queue.push(k);walking.set(k,walking.get(queue[i])+1)}
    }
   }
   assert.equal(visited.size,m.grid.filter(v=>!v).length);
-  assert.ok(visited.has(m.exit));
+  assert.ok(visited.has(m.exit));assert.ok(walking.get(m.exit)>=12);
   const fixtures=new Set(Object.keys(m.contents).map(Number).filter(k=>FIXTURES.has(m.contents[k])));
   const unblocked=reachableFloor(m.grid,start,fixtures);
   assert.equal(unblocked.size,visited.size-fixtures.size);
@@ -84,7 +85,7 @@ for(let iteration=0;iteration<450;iteration++){
   }
  }
 }
-assert.ok(houses>0);assert.equal(roomCounts.size,3);
+assert.ok(houses>0);assert.equal(roomCounts.size,3);assert.equal(startSlots.size,9);
 for(const observed of lootDistribution.values())assert.ok(observed.size>=2);
 const share=lootRoomsSampled/roomsSampled;
 assert.ok(share>=.25&&share<=.35);
@@ -284,6 +285,43 @@ S.map=arena();const windup=createEnemy('golem',2,1,4,1);S.map.enemies=[windup];
 const safeHp=S.hp;waitTurn();assert.equal(windup.windup,true);assert.equal(S.hp,safeHp);
 step(0,1);assert.equal(windup.windup,false);assert.equal(S.hp,safeHp);
 waitTurn();assert.ok(S.hp>0);
+// Sales, disposal, escape stock and deep floors preserve the existing warehouse boundary.
+G=defaultGear();newRun();S.map=arena();
+G.owned.push('sword1','shield1','spear0');G.enhance.sword1=2;G.trade.starKey=1;
+G.stock={herb:2,escape:1};S.bag.herb=2;
+assert.equal(equipmentPrice('sword0'),0);assert.equal(equipmentPrice('spear0'),0);
+assert.equal(supplyPrice('starKey'),0);assert.equal(supplyPrice('escape'),0);
+const gearPrice=equipmentPrice('sword1');assert.ok(gearPrice>equipmentPrice('shield1'));
+openHome();click('売却する');click('装備倉庫：月光の剣');click('売却する');
+assert.equal(G.gold,gearPrice);assert.ok(!G.owned.includes('sword1'));assert.ok(!Object.hasOwn(G.enhance,'sword1'));
+sell('stock','herb');assert.equal(G.stock.herb,1);assert.equal(G.gold,gearPrice+supplyPrice('herb'));
+sell('bag','herb');assert.equal(S.bag.herb,1);assert.equal(G.gold,gearPrice+2*supplyPrice('herb'));
+sell('gear','spear0');sell('stock','escape');assert.ok(G.owned.includes('spear0'));assert.equal(G.stock.escape,1);assert.equal(G.trade.starKey,1);
+const writeStore=localStorage.setItem,goldBefore=G.gold;
+localStorage.setItem=()=>{throw Error('blocked')};
+sell('stock','herb');assert.equal(G.gold,goldBefore);assert.equal(G.stock.herb,1);
+localStorage.setItem=writeStore;
+click('拠点へ戻る');click('途中に戻る');
+confirmDiscard('herb');click('捨てる');assert.ok(!S.bag.herb);
+S.fieldGear=['shield2'];S.fieldEquip.shield='shield2';openEquipmentDiscard();
+click(byId('shield2').name);click('捨てる');assert.ok(!S.fieldGear.length);assert.equal(equipped('shield'),'shield0');
+newRun(ENDLESS,true);assert.equal(S.level,1);assert.equal(S.bag.escape,1);assert.ok(!G.stock.escape);assert.ok(usedSlots()<=30);
+openMenu();assert.ok(!$('choices').children.some(b=>/拠点|帰還/.test(b.textContent)));click('閉じる');
+confirmReturn();assert.equal(S.ended,false);openHome();assert.equal(locked,false);
+S.floor=10000;S.map.enemies=[];nextFloor();assert.equal(S.floor,10001);assert.equal(S.ended,false);
+assert.ok(S.map.enemies.length<=12);assert.ok(S.map.enemies.every(e=>Number.isFinite(e.hp)&&!e.boss));
+assert.ok(createEnemy('golem',1,1,100,ENDLESS).damage>createEnemy('golem',1,1,10,ENDLESS).damage);
+assert.ok(Object.values(generate(3,ENDLESS).contents).includes('escape'));
+S.fieldGear=['sword1'];S.bag.herb=2;S.bag.escape=2;
+localStorage.setItem=()=>{throw Error('blocked')};
+useItem('escape');click('脱出する');assert.equal(S.bag.escape,2);assert.equal(S.ended,false);
+localStorage.setItem=writeStore;
+useItem('escape');click('脱出する');assert.equal(S.ended,true);assert.ok(G.owned.includes('sword1'));
+assert.equal(G.stock.escape,1);assert.equal(G.stock.herb,2);assert.equal(G.trade.starKey,1);
+newRun(ENDLESS,true);assert.equal(S.level,1);assert.equal(S.bag.herb,2);assert.ok(!G.stock.herb);
+S.fieldGear=['shield2'];endGame(false);assert.ok(!S.bag.herb);assert.ok(!G.stock.herb);
+assert.ok(!G.owned.includes('shield2')&&G.owned.includes('sword1'));assert.equal(G.trade.starKey,1);
+newRun();assert.equal(S.level,1);assert.equal(S.dungeon,0);
 function simulate(seed,dungeon,careful){
  let randomState=seed;
  Math.random=()=>((randomState=(Math.imul(randomState,1664525)+1013904223)>>>0)/4294967296);
@@ -367,13 +405,13 @@ report('Forest with supplies',forest);report('Forest direct route',forestSimple)
 assert.ok(forest.filter(run=>run.visitedFloors>=3).length>=9);
 assert.ok(forest.filter(run=>run.clear).length>=5);
 assert.ok(forest.some(run=>run.dealt>5&&run.heals>0));
-assert.ok(forest.filter(run=>run.clear).length>forestSimple.filter(run=>run.clear).length);
+assert.ok(forest.reduce((sum,run)=>sum+run.dealt,0)<forestSimple.reduce((sum,run)=>sum+run.dealt,0));
 assert.ok(cave.some(run=>run.visitedFloors>=5&&run.scrolls>0));
 const migrated={...defaultGear(),scrolls:{weapon:6,shield:1},unlocked:2};delete migrated.trade;
 localStorage.setItem('mint-labyrinth-v6-gear',JSON.stringify(migrated));G=defaultGear();
 `;
 vm.runInNewContext(script.replace('})();',tests+'})();'),env);
 const old=stored.get('mint-labyrinth-v6-gear');stored.delete('mint-labyrinth-v7-gear');
-vm.runInNewContext(script.replace('})();',`assert.equal(G.scrolls.weapon,6);assert.equal(G.unlocked,2);assert.equal(G.trade.coin,0);})();`),env);
+vm.runInNewContext(script.replace('})();',`assert.equal(G.scrolls.weapon,6);assert.equal(G.unlocked,2);assert.equal(G.trade.coin,0);assert.equal(G.gold,0);assert.equal(Object.keys(G.stock).length,0);})();`),env);
 assert.equal(stored.get('mint-labyrinth-v6-gear'),old);
-console.log('PASS: 1,800 generated floors and passable NPC/chest placement, bosses/monster houses, loot and enemies, variable room layouts, fixed loot, camera and HUD, known map and stair confirmation, tap movement, waiting, regeneration, experience and controls, items/throwing, dialogue, guarded trades, directed scrolls and throws, forge, unlock, field equipment loss, warehouse return and retry, boss clear and v6 migration');
+console.log('PASS: 2,250 generated floors and passable NPC/chest placement, bosses/monster houses, loot and enemies, variable room layouts, fixed loot, camera and HUD, known map and stair confirmation, tap movement, waiting, regeneration, experience and controls, items/throwing, dialogue, guarded trades, directed scrolls and throws, forge, unlock, field equipment loss, warehouse return, sales, disposal, endless escape, boss clear and v6 migration');
