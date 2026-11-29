@@ -94,7 +94,27 @@ G.trade=defaultGear().trade;for(const id of Object.keys(G.trade)){const count=o.
 function saveGear(data=G){
  try{localStorage.setItem(SAVE,JSON.stringify(data));return true}catch{return false}
 }
-function equipped(slot){return S?.fieldEquip[slot]||G.equipped[slot]}
+function atBase(){return !S||S.ended}
+function equipped(slot){
+ return atBase()?G.equipped[slot]:S.fieldEquip[slot]||S.departure[slot];
+}
+function equipmentAllowed(id,warehouse){
+ const item=byId(id);
+ if(!item||!S)return false;
+ if(warehouse)return atBase()&&G.owned.includes(id);
+ return !atBase()&&(S.departure[item.slot]===id||S.fieldGear.includes(id));
+}
+function equipItem(id,warehouse){
+ if(!equipmentAllowed(id,warehouse))return 'この場所ではその装備に変更できません。';
+ const {slot}=byId(id);
+ if(warehouse){
+  const next={...G,equipped:{...G.equipped,[slot]:id}};
+  if(!saveGear(next))return '保存できませんでした。装備は変更していません。';
+  G=next;
+ }else if(S.departure[slot]===id)delete S.fieldEquip[slot];
+ else S.fieldEquip[slot]=id;
+ return '';
+}
 function storeEquipment(progress={}){
  const next={...G,...progress,owned:[...new Set([...G.owned,...S.fieldGear])],equipped:{...G.equipped,...S.fieldEquip}};
  if(!saveGear(next))return false;
@@ -371,7 +391,7 @@ $('bag').textContent='🎒 持ち物 '+usedSlots()+'/'+S.capacity;
 $('equip').textContent=['sword','shield','charm'].map(slot=>labelGear(equipped(slot))+(S.fieldEquip[slot]?'（未保管）':'')).join(' ／ ')+` ／ 巻物：武器${G.scrolls.weapon}・盾${G.scrolls.shield}`;
 const origin=boardOrigin(S.map);
 boardEl.innerHTML='';for(let y=origin.y;y<origin.y+VIEW;y++)for(let x=origin.x;x<origin.x+VIEW;x++){let k=key(x,y),t=document.createElement('div');t.className='tile';t.setAttribute('role','gridcell');let seen=S.map.seen.has(k),visible=isVisible(x,y);if(!seen)t.classList.add('unseen');else if(S.map.grid[k]){t.classList.add(visible?'wall':'remembered-wall');t.textContent=visible?'◆':''}else{t.classList.add(visible?'floor':'remembered-floor');let c=S.map.contents[k];if(visible){t.classList.add('tap-tile');t.dataset.x=x;t.dataset.y=y;if(S.map.player.x===x&&S.map.player.y===y){t.classList.add('player');const mint=document.createElement('img');mint.className='mint-portrait';mint.src='./mint.jpg';mint.alt='';mint.draggable=false;t.appendChild(mint);t.setAttribute('aria-label','ミント。タップして1ターン待機');t.title='1ターン待機'}else if(S.map.enemies.some(e=>e.x===x&&e.y===y)){let e=S.map.enemies.find(e=>e.x===x&&e.y===y);t.appendChild(sprite(e.boss?8+S.dungeon:SPRITES[e.kind]));t.title=e.name;t.setAttribute('aria-label',e.name+'。タップして攻撃');t.classList.add('enemy');t.dataset.x=x;t.dataset.y=y;t.tabIndex=0}else if(c){const [icon,label]=tileInfo(c);if(SPRITES[c]!==undefined)t.appendChild(sprite(SPRITES[c]));else t.textContent=icon;t.title=label;t.setAttribute('aria-label',label)}}else if(c==='exit'){t.textContent='🚪';t.setAttribute('aria-label','発見済みの階段')}else t.setAttribute('aria-label','探索済みの床')}boardEl.appendChild(t)}}
-function modal(title,description,buttons){locked=true;$('choices').classList.remove('directions');$('overlay').classList.remove('hidden');$('modalbody').replaceChildren();let h=document.createElement('h2');h.textContent=title;let p=document.createElement('p');p.innerHTML=description;$('modalbody').append(h,p);$('choices').replaceChildren();for(const b of buttons){let el=document.createElement('button');el.textContent=b.text;el.className=b.primary?'primary':'';el.onclick=()=>{$('overlay').classList.add('hidden');locked=false;b.action?.()};$('choices').appendChild(el)}}
+function modal(title,description,buttons){locked=true;$('choices').classList.remove('directions');$('overlay').classList.remove('hidden');$('modalbody').replaceChildren();let h=document.createElement('h2');h.textContent=title;let p=document.createElement('p');p.innerHTML=description;$('modalbody').append(h,p);$('choices').replaceChildren();for(const b of buttons){let el=document.createElement('button');el.textContent=b.text;el.className=b.primary?'primary':'';el.onclick=()=>{if(!b.keepOpen){$('overlay').classList.add('hidden');locked=false}b.action?.()};$('choices').appendChild(el)}}
 function newRun(d=0,bringStock=false){
  const bag={potion:1,bread:1};
  if(bringStock&&d===ENDLESS){
@@ -392,7 +412,7 @@ function newRun(d=0,bringStock=false){
   if(!saveGear(next)){setStatus('持ち込みを保存できませんでした。');openHome();return}
   G=next;
  }
- S={dungeon:d,floor:1,level:1,xp:0,hp:12,maxHp:12,bonusAtk:0,fieldGear:[],fieldEquip:{},facing:[0,1],bag,capacity:30,food:100,maxFood:100,guardPoison:0,guardSleep:0,ended:false,poison:0,sleep:0,sleepImmune:0,stars:0,turn:0,map:generate(1,d)};locked=false;$('overlay').classList.add('hidden');setStatus('ミント「'+currentDungeon().name+'へ出発だよ！」');render()}
+ S={dungeon:d,floor:1,level:1,xp:0,hp:12,maxHp:12,bonusAtk:0,fieldGear:[],fieldEquip:{},departure:{...G.equipped},facing:[0,1],bag,capacity:30,food:100,maxFood:100,guardPoison:0,guardSleep:0,ended:false,poison:0,sleep:0,sleepImmune:0,stars:0,turn:0,map:generate(1,d)};locked=false;$('overlay').classList.add('hidden');setStatus('ミント「'+currentDungeon().name+'へ出発だよ！」');render()}
 function endGame(win){
  if(S.ended)return;
  let extra='';
@@ -780,27 +800,39 @@ function tradeAt(type,position){
  }
  modal(title,message+(G.trade[cost]?'':'<br>必要なもの：'+TREASURES[cost].name),buttons);
 }
-function openGear(warehouseOnly=false){
+function openGear(warehouse=atBase()){
  if(!S||locked)return;
- const ids=warehouseOnly?G.owned:[...G.owned,...S.fieldGear];
- const buttons=[];
- for(const slot of ['sword','shield','charm']){
-  const label={sword:'⚔️ 剣・槍',shield:'🛡️ 盾',charm:'💍 アクセサリー'}[slot];
-  for(const id of ids.filter(id=>byId(id).slot===slot)){
-   const item=byId(id),field=S.fieldGear.includes(id),on=equipped(slot)===id;
-   buttons.push({
-    text:`${label} ${labelGear(id)}${field?'【未保管】':''}（攻${item.atk+(slot==='sword'?upgrade(id):0)}／防${item.def+(slot==='shield'?upgrade(id):0)}${item.note?'・'+item.note:''}）${on?' ✔装備中':''}`,
-    action:()=>{
-     if(field)S.fieldEquip[slot]=id;
-     else{delete S.fieldEquip[slot];G.equipped[slot]=id;saveGear()}
-     render();setStatus(labelGear(id)+'を装備した！');
-    }
-   });
+ renderGear(warehouse);
+}
+function renderGear(warehouse,feedback=''){
+ const ids=warehouse?G.owned:[...Object.values(S.departure),...S.fieldGear];
+ const heading=warehouse?'🎒 装備倉庫':'⚔️ 装備';
+ const intro=warehouse
+  ?atBase()?'保管済みの装備は倒れても残ります。':'倉庫の装備は確認できます。装備を変更するには冒険を終えて帰還してください。'
+  :'持ち込んだ装備と今回拾った装備を選べます。未保管の装備は倒れると失います。';
+ const labels={sword:'⚔️ 剣・槍',shield:'🛡️ 盾',charm:'💍 アクセサリー'};
+ const describe=id=>{
+  const {slot,atk,def,note}=byId(id);
+  const field=!warehouse&&S.fieldGear.includes(id);
+  return `${labels[slot]} ${labelGear(id)}${field?'【未保管】':''}（攻${atk+(slot==='sword'?upgrade(id):0)}／防${def+(slot==='shield'?upgrade(id):0)}${note?'・'+note:''}）${equipped(slot)===id?' ✔装備中':''}`;
+ };
+ const buttons=Object.keys(labels).flatMap(slot=>ids.filter(id=>byId(id).slot===slot).map(id=>({
+  text:describe(id),keepOpen:true,action:()=>{
+   const pane=$('overlay').firstElementChild;
+   const previousScroll=pane?.scrollTop||0;
+   const selected=buttons.findIndex(button=>button.text===describe(id));
+   const error=equipItem(id,warehouse);
+   if(!error)render();
+   renderGear(warehouse,error||labelGear(id)+'を装備しました。');
+   $('choices').children[selected]?.focus?.({preventScroll:true});
+   if(pane)pane.scrollTop=previousScroll;
   }
+ })));
+ buttons.push({text:warehouse?'拠点へ戻る':'閉じる',action:warehouse?openHome:render});
+ modal(heading,intro+(feedback?'<br>'+feedback:''),buttons);
+ if(warehouse&&!atBase()){
+  for(const button of [...$('choices').children].slice(0,-1))button.disabled=true;
  }
- buttons.push({text:'閉じる',action:warehouseOnly?openHome:render});
- modal(warehouseOnly?'🎒 装備倉庫':'⚔️ 装備',
-  warehouseOnly?'保管済みの装備は倒れても残る。':'拾った装備はすぐに使える。未保管の装備は倒れると失うので、拠点へ持ち帰ろう。',buttons);
 }
 function confirmReturn(){
  if(!S||locked||S.ended||inEndless())return;
@@ -897,7 +929,7 @@ function openShop(message=''){
 }
 function equipmentPrice(id){
  const item=byId(id);
- return !item||protectedGear(id)||G.equipped[item.slot]===id?0:
+ return !item||protectedGear(id)||G.equipped[item.slot]===id||!atBase()&&S.departure[item.slot]===id?0:
   7+item.atk*4+item.def*4+upgrade(id)*3+(item.rare?20:0);
 }
 function confirmSale(source,id){
@@ -997,6 +1029,6 @@ function confirmRestart(){
   {text:'戻る',action:openMenu}
  ]);
 }
-loadGear();newRun();openHome();
+loadGear();newRun();S.ended=true;openHome();
 })();
 </script></body></html>
