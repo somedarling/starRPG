@@ -22,6 +22,8 @@ const script=html.split('<script>')[1].split('</script>')[0];
 const tests=`
 const click=text=>[...$('choices').children].find(button=>button.textContent.includes(text)).onclick();
 let houses=0,roomsSampled=0,lootRoomsSampled=0;const roomCounts=new Set(),lootDistribution=new Map(),startSlots=new Set();
+let eventFloors=0;
+const eventPairs=[['cat','niboshi'],['researcher','stone']].map(([npc,item])=>({npc,item,onlyNpc:0,onlyItem:0,both:0,near:0}));
 for(let iteration=0;iteration<450;iteration++){
  for(let d=0;d<DUNGEONS.length;d++){
   const f=iteration%DUNGEONS[d].floors+1,m=generate(f,d);
@@ -49,8 +51,19 @@ for(let iteration=0;iteration<450;iteration++){
    assert.ok(neighbors.some(v=>unblocked.has(key(v.x,v.y))));
   }
   if(f!==DUNGEONS[d].floors){
-   const expected={1:'cat',2:'merchant',3:'researcher',0:'vault'}[f%4];
-   assert.ok(Object.values(m.contents).includes(expected),expected+' is available');
+   eventFloors++;
+   const entries=Object.entries(m.contents);
+   if(f%4===2)assert.ok(entries.some(([,id])=>id==='merchant'));
+   if(f%4===0)assert.ok(entries.some(([,id])=>id==='vault'));
+   for(const pair of eventPairs){
+    const npc=entries.find(([,id])=>id===pair.npc),item=entries.find(([,id])=>id===pair.item);
+    if(npc&&item){
+     pair.both++;
+     const [a,b]=[m.roomAt[Number(npc[0])],m.roomAt[Number(item[0])]];
+     if(a===b||m.roomLinks.some(([x,y])=>x===a&&y===b||x===b&&y===a))pair.near++;
+    }else if(npc)pair.onlyNpc++;
+    else if(item)pair.onlyItem++;
+   }
   }
   assert.equal(new Set(m.enemies.map(e=>key(e.x,e.y))).size,m.enemies.length);
   assert.ok(m.enemies.every(e=>!m.contents[key(e.x,e.y)]));
@@ -89,6 +102,13 @@ assert.ok(houses>0);assert.equal(roomCounts.size,3);assert.equal(startSlots.size
 for(const observed of lootDistribution.values())assert.ok(observed.size>=2);
 const share=lootRoomsSampled/roomsSampled;
 assert.ok(share>=.25&&share<=.35);
+for(const pair of eventPairs){
+ assert.ok(pair.onlyNpc>pair.both&&pair.onlyItem>pair.both);
+ const together=pair.both/eventFloors,near=pair.near/eventFloors;
+ assert.ok(together>.025&&together<.13);
+ assert.ok(near>0&&near<.08&&pair.near<pair.both);
+ console.log(pair.npc+'/'+pair.item+': same floor '+(together*100).toFixed(1)+'%, same or connected room '+(near*100).toFixed(1)+'% across '+eventFloors+' non-boss floors');
+}
 console.log('Normal loot rooms: '+(share*100).toFixed(1)+'% ('+lootRoomsSampled+'/'+roomsSampled+')');
 click('出発');click('星降る森');assert.equal($('board').children.length,169);
 assert.equal($('region').textContent,'星降る森');assert.equal($('health').textContent,'12/12');
@@ -322,6 +342,17 @@ newRun(ENDLESS,true);assert.equal(S.level,1);assert.equal(S.bag.herb,2);assert.o
 S.fieldGear=['shield2'];endGame(false);assert.ok(!S.bag.herb);assert.ok(!G.stock.herb);
 assert.ok(!G.owned.includes('shield2')&&G.owned.includes('sword1'));assert.equal(G.trade.starKey,1);
 newRun();assert.equal(S.level,1);assert.equal(S.dungeon,0);
+// Meeting an NPC first does not require the find to be on that floor.
+G=defaultGear();newRun();S.map=arena();
+S.map.contents[key(2,1)]='cat';tapAt(2,1);assert.equal(hasChoice('交換する'),false);
+click('閉じる');assert.equal(G.trade.coin,0);
+nextFloor();click('星パン1個');S.map=arena();
+S.map.contents[key(2,1)]='niboshi';step(1,0);assert.equal(G.trade.niboshi,1);
+nextFloor();click('星パン1個');S.map=arena();
+S.map.contents[key(2,1)]='cat';tapAt(2,1);click('交換する');
+assert.equal(G.trade.niboshi,0);assert.equal(G.trade.coin,1);
+assert.ok(!Object.values(S.map.contents).includes('cat'));
+G=defaultGear();loadGear();assert.equal(G.trade.coin,1);
 function simulate(seed,dungeon,careful){
  let randomState=seed;
  Math.random=()=>((randomState=(Math.imul(randomState,1664525)+1013904223)>>>0)/4294967296);
@@ -414,4 +445,4 @@ vm.runInNewContext(script.replace('})();',tests+'})();'),env);
 const old=stored.get('mint-labyrinth-v6-gear');stored.delete('mint-labyrinth-v7-gear');
 vm.runInNewContext(script.replace('})();',`assert.equal(G.scrolls.weapon,6);assert.equal(G.unlocked,2);assert.equal(G.trade.coin,0);assert.equal(G.gold,0);assert.equal(Object.keys(G.stock).length,0);})();`),env);
 assert.equal(stored.get('mint-labyrinth-v6-gear'),old);
-console.log('PASS: 2,250 generated floors and passable NPC/chest placement, bosses/monster houses, loot and enemies, variable room layouts, fixed loot, camera and HUD, known map and stair confirmation, tap movement, waiting, regeneration, experience and controls, items/throwing, dialogue, guarded trades, directed scrolls and throws, forge, unlock, field equipment loss, warehouse return, sales, disposal, endless escape, boss clear and v6 migration');
+console.log('PASS: 2,250 generated floors and passable NPC/chest placement, bosses/monster houses, loot and enemies, variable room layouts, fixed loot, camera and HUD, known map and stair confirmation, tap movement, waiting, regeneration, experience and controls, items/throwing, dialogue, independent event rates, cross-floor trades, directed scrolls and throws, forge, unlock, field equipment loss, warehouse return, sales, disposal, endless escape, boss clear and v6 migration');

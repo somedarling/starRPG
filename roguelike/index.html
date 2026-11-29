@@ -292,15 +292,15 @@ function generate(f,d,fieldGear=[]){
  const lootRooms=shuffle(ordinaryRooms.filter(()=>Math.random()<chance)).slice(0,ordinaryRooms.length-1);
  if(!lootRooms.length)lootRooms.push(ordinaryRooms[rnd(ordinaryRooms.length)]);
  if(!bossFloor){
-  const eventRooms=shuffle([...ordinaryRooms]);
-  let npc;
-  if(f%4===1)npc='cat';
-  else if(f%4===2)npc='merchant';
-  else if(f%4===3)npc='researcher';
-  else npc='vault';
-  const eventRoom=eventRooms.find(room=>place(npc,room));
-  if(eventRoom!==undefined&&npc==='cat')place('niboshi',eventRoom);
-  if(eventRoom!==undefined&&npc==='researcher'&&((f===3&&d===0)||rnd(3)===0))place('stone',eventRoom);
+  // Each roll and room order is independent of the matching item or character.
+  const events=[
+   ['cat',rnd(100)<27],['niboshi',rnd(100)<32],
+   ['researcher',rnd(100)<25],['stone',rnd(100)<22],
+   ['merchant',f%4===2],['vault',f%4===0]
+  ];
+  for(const [type,appears] of events){
+   if(appears)shuffle([...ordinaryRooms]).some(room=>place(type,room));
+  }
  }
  const enemyCount=normalEnemyCount(count,f,d);
  for(let room=1;room<count;room++)if(room!==houseRoom)spawn(room);
