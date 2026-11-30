@@ -125,7 +125,9 @@ function arena(){return {grid:Array.from({length:N*N},(_,i)=>Number(i===key(5,4)
 S.map=arena();S.map.exit=key(2,1);S.map.contents[S.map.exit]='exit';
 tapAt(2,1);click('まだ移動しない');
 assert.equal(S.floor,1);assert.equal(S.turn,0);assert.equal(S.map.player.x,1);
-step(1,0);click('次の階へ進む');assert.equal(S.floor,2);click('星パン1個');
+S.hp=8;S.food=49;const itemsBefore=JSON.stringify(S.bag);
+step(1,0);click('次の階へ進む');assert.equal(S.floor,2);assert.equal(S.hp,8);assert.equal(S.food,49);
+assert.equal(JSON.stringify(S.bag),itemsBefore);assert.equal(locked,false);
 newRun();S.map=arena();S.map.exit=key(2,1);S.map.contents[S.map.exit]='exit';S.map.seen.add(key(8,8));
 openMenu();click('探索済みの地図');
 const overview=$('modalbody').children[2];
@@ -192,8 +194,8 @@ assert.equal(hasChoice('石を渡す'),false);click('閉じる');
 assert.equal(G.trade.stone,1);assert.equal(G.trade.starKey,1);
 S.map.contents[key(2,1)]='vault';step(1,0);click('鍵を使う');assert.equal(G.trade.starKey,0);assert.equal(Object.values(S.map.contents).filter(v=>['rareGear','scroll','greatHerb'].includes(v)).length,3);
 G.trade.coin=2;G.owned.push('spear1');G.equipped.sword='spear1';S.departure.sword='spear1';G.enhance.spear1=9;G.scrolls.weapon=2;
-openHome();click('工房');click('三日月の槍');assert.equal(G.enhance.spear1,10);click('三日月の槍');assert.equal(G.scrolls.weapon,1);
-click('拠点へ戻る');click('途中に戻る');
+openForge(true);click('三日月の槍');click('強化する');assert.equal(G.enhance.spear1,10);
+assert.equal(G.scrolls.weapon,1);assert.match(strengthen('spear1',true),/上限/);assert.equal(G.scrolls.weapon,1);
 const spearTarget={x:3,y:1};assert.ok(canStrike(spearTarget));
 S.map.grid[key(2,1)]=1;assert.equal(canStrike(spearTarget),false);
 endGame(false);openHome();assert.ok(!$('choices').children.some(b=>b.textContent.includes('途中に戻る')));
@@ -346,9 +348,9 @@ newRun();assert.equal(S.level,1);assert.equal(S.dungeon,0);
 G=defaultGear();newRun();S.map=arena();
 S.map.contents[key(2,1)]='cat';tapAt(2,1);assert.equal(hasChoice('交換する'),false);
 click('閉じる');assert.equal(G.trade.coin,0);
-nextFloor();click('星パン1個');S.map=arena();
+nextFloor();S.map=arena();
 S.map.contents[key(2,1)]='niboshi';step(1,0);assert.equal(G.trade.niboshi,1);
-nextFloor();click('星パン1個');S.map=arena();
+nextFloor();S.map=arena();
 S.map.contents[key(2,1)]='cat';tapAt(2,1);click('交換する');
 assert.equal(G.trade.niboshi,0);assert.equal(G.trade.coin,1);
 assert.ok(!Object.values(S.map.contents).includes('cat'));
@@ -382,6 +384,54 @@ const storeItem=localStorage.setItem;localStorage.setItem=()=>{throw Error('bloc
 click(byId('shield1').name);assert.ok(locked);assert.equal(G.equipped.shield,'shield0');
 localStorage.setItem=storeItem;
 click(byId('shield1').name);assert.ok(locked);assert.equal(G.equipped.shield,'shield1');
+// Shop checks, field enhancement transactions, HP and hunger warnings.
+G=defaultGear();newRun();S.ended=true;G.gold=100;
+assert.equal(buyItem('escape'),true);assert.equal(G.gold,20);assert.equal(G.stock.escape,1);
+assert.equal(buyItem('escape'),false);
+assert.equal(buyItem('potion'),true);assert.equal(buyItem('herb'),false);assert.equal(G.gold,12);
+assert.equal(buyItem('bread'),true);assert.equal(G.stock.bread,1);
+openBuy();assert.ok($('choices').children.some(b=>b.textContent.includes('薬草 ／ 18G（所持金不足）')&&b.disabled));
+const shopWriter=localStorage.setItem;localStorage.setItem=()=>{throw Error('blocked')};
+G.gold=100;assert.equal(buyItem('feast'),false);assert.equal(G.gold,100);assert.ok(!G.stock.feast);
+localStorage.setItem=shopWriter;
+click('拠点へ戻る');newRun(0,true);S.map=arena();
+assert.equal(S.bag.potion,2);assert.equal(S.bag.bread,2);assert.equal(G.stock.escape,1);
+assert.equal(buyItem('bread'),false);assert.equal(sell('bag','bread'),undefined);assert.equal(S.bag.bread,1);
+sell('bag','bread');assert.equal(S.bag.bread,1);
+click('拠点へ戻る');click('途中に戻る');
+G.scrolls.weapon=2;G.scrolls.shield=1;S.fieldGear=['sword1'];S.fieldEquip.sword='sword1';
+const enhanceTurn=S.turn;
+assert.match(strengthen('sword1',true),/強化しました/);assert.equal(S.turn,enhanceTurn+1);assert.equal(S.fieldEnhance.sword1,1);
+assert.equal(G.scrolls.weapon,1);assert.ok(!Object.hasOwn(G.enhance,'sword1'));
+assert.match(strengthen('sword1',false),/ここでは/);
+assert.match(strengthen('shield0',true),/強化しました/);assert.equal(G.enhance.shield0,1);
+assert.match(strengthen('shield0',true),/巻物がありません/);assert.equal(S.turn,enhanceTurn+2);
+confirmReturn();click('帰還して保管する');assert.equal(G.enhance.sword1,1);
+openForge(false);assert.match($('modalbody').children[1].innerHTML,/費用：0G.*上限：＋10/);
+click('拠点へ戻る');
+newRun();S.map=arena();S.maxHp=20;S.hp=6;render();
+assert.equal($('health-stat').className,'danger');assert.equal($('hp-alert-frame').className,'hidden');
+S.hp=3;render();assert.equal($('hp-alert-frame').className,'');
+S.hp=7;render();assert.equal($('health-stat').className,'');assert.equal($('hp-alert-frame').className,'hidden');
+S.food=31;waitTurn();assert.match($('status').textContent,/お腹が空いてきた/);
+assert.equal($('food-stat').className,'caution');
+waitTurn();assert.doesNotMatch($('status').textContent,/お腹が空いてきた/);
+S.food=16;waitTurn();assert.match($('status').textContent,/お腹がペコペコだ/);
+assert.equal($('food-stat').className,'danger');waitTurn();assert.doesNotMatch($('status').textContent,/お腹がペコペコだ/);
+S.food=1;S.hp=15;waitTurn();assert.match($('status').textContent,/満腹度が0/);waitTurn();assert.doesNotMatch($('status').textContent,/満腹度が0/);
+useItem('bread');assert.equal($('food-stat').className,'');S.food=31;waitTurn();assert.match($('status').textContent,/お腹が空いてきた/);
+G=defaultGear();newRun();S.map=arena();S.maxHp=120;S.hp=120;
+const damages=[];
+for(const enhance of [0,5,10]){
+ G.enhance.shield0=enhance;
+ damages.push([2,5,createEnemy('golem',2,1,80,ENDLESS).damage].map(power=>incomingDamage(power)));
+}
+assert.equal(damages[0][0],2);assert.ok(damages[2][1]>1);assert.ok(damages[2][2]>damages[2][1]);
+assert.ok(damages[2][2]<damages[1][2]&&damages[1][2]<damages[0][2]);
+const robot=createEnemy('golem',2,1,8,1);S.map.enemies=[robot];
+const robotHp=S.hp;waitTurn();assert.equal(robot.windup,true);assert.equal(S.hp,robotHp);
+waitTurn();assert.ok(robotHp-S.hp>1);assert.equal(robot.windup,false);
+console.log('Damage [early, middle, endless 80F] by shield +0/+5/+10: '+JSON.stringify(damages));
 function simulate(seed,dungeon,careful){
  let randomState=seed;
  Math.random=()=>((randomState=(Math.imul(randomState,1664525)+1013904223)>>>0)/4294967296);
@@ -440,10 +490,7 @@ function simulate(seed,dungeon,careful){
    const stairs=$('choices').children.find(b=>b.textContent==='次の階へ進む'||b.textContent==='拠点へ帰る');
    if(stairs){
     stairs.onclick();visitedFloors=Math.max(visitedFloors,S.floor);
-    if(!S.ended){
-     const levelChoice=$('choices').children.find(b=>b.textContent.includes('剣の腕前'))||$('choices').children.find(b=>b.textContent.includes('旅支度'));
-     if(levelChoice)levelChoice.onclick();
-    }
+
    }else click('まだ移動しない');
   }
  }
@@ -465,7 +512,7 @@ report('Forest with supplies',forest);report('Forest direct route',forestSimple)
 assert.ok(forest.filter(run=>run.visitedFloors>=3).length>=9);
 assert.ok(forest.filter(run=>run.clear).length>=5);
 assert.ok(forest.some(run=>run.dealt>5&&run.heals>0));
-assert.ok(forest.reduce((sum,run)=>sum+run.dealt,0)<forestSimple.reduce((sum,run)=>sum+run.dealt,0));
+assert.ok(forest.filter(run=>run.clear).length>forestSimple.filter(run=>run.clear).length);
 assert.ok(cave.some(run=>run.visitedFloors>=5&&run.scrolls>0));
 const migrated={...defaultGear(),scrolls:{weapon:6,shield:1},unlocked:2};delete migrated.trade;
 localStorage.setItem('mint-labyrinth-v6-gear',JSON.stringify(migrated));G=defaultGear();
@@ -474,4 +521,4 @@ vm.runInNewContext(script.replace('})();',tests+'})();'),env);
 const old=stored.get('mint-labyrinth-v6-gear');stored.delete('mint-labyrinth-v7-gear');
 vm.runInNewContext(script.replace('})();',`assert.equal(G.scrolls.weapon,6);assert.equal(G.unlocked,2);assert.equal(G.trade.coin,0);assert.equal(G.gold,0);assert.equal(Object.keys(G.stock).length,0);})();`),env);
 assert.equal(stored.get('mint-labyrinth-v6-gear'),old);
-console.log('PASS: 2,250 generated floors and passable NPC/chest placement, bosses/monster houses, loot and enemies, variable room layouts, fixed loot, camera and HUD, known map and stair confirmation, tap movement, waiting, regeneration, experience and controls, items/throwing, dialogue, independent event rates, cross-floor trades, directed scrolls and throws, forge, unlock, field equipment loss, warehouse return, persistent equipment menus and field loadout restrictions, sales, disposal, endless escape, boss clear and v6 migration');
+console.log('PASS: 2,250 generated floors and passable NPC/chest placement, bosses/monster houses, loot and enemies, variable room layouts, fixed loot, camera and HUD, known map and stair confirmation, tap movement, waiting, regeneration, experience, resource warnings, shop and controls, items/throwing, dialogue, independent event rates, cross-floor trades, directed scrolls and throws, forge, unlock, field equipment loss, warehouse return, persistent equipment menus and field loadout restrictions, sales, disposal, endless escape, boss clear and v6 migration');
