@@ -468,14 +468,34 @@ function endGame(win){
   extra='ボス討伐報酬：武器・盾の強化巻物を各1枚！'+(count?' 倉庫に装備を'+count+'点保管した。':'');
   if(S.clearReward)extra+='<br>'+S.clearReward;
  }else{
-  extra=S.fieldGear.length?'未保管の装備を'+S.fieldGear.length+'点失った。':'';
+  const carried=[...new Set([...Object.values(S.departure),...S.fieldGear])];
+  const basics=carried.filter(protectedGear);
+  const reset=basics.filter(id=>byId(id).slot!=='charm'&&upgrade(id)>0);
+  const recovered=basics.filter(id=>!G.owned.includes(id));
+  const lost=S.fieldGear.filter(id=>!protectedGear(id)).map(labelGear);
+  const changes=reset.map(id=>labelGear(id)+' → ＋0');
+  if(reset.length||recovered.length){
+   const next={...G,owned:[...new Set([...G.owned,...recovered])],enhance:{...G.enhance}};
+   for(const id of basics)if(byId(id).slot!=='charm')next.enhance[id]=0;
+   if(!saveGear(next)){
+    modal('死亡結果を保存できなかった','装備はまだ変更されていません。ブラウザの保存設定を確認して、死亡結果を保存してください。',[
+     {text:'保存を再試行',primary:true,action:()=>endGame(false)}
+    ]);return;
+   }
+   G=next;
+  }
+  const summary=[];
+  if(lost.length)summary.push('失った未保管の装備：'+lost.join(' ／ '));
+  if(changes.length)summary.push('基本装備の強化値：'+changes.join(' ／ '));
+  if(recovered.length)summary.push('倉庫に戻った基本装備：'+recovered.map(id=>byId(id).name).join(' ／ '));
+  extra=summary.join('<br>');
   S.fieldGear=[];S.fieldEquip={};S.fieldEnhance={};
  }
  S.ended=true;S.bag={};render();
  let best=0;
  try{best=Number(localStorage.getItem(BEST))||0;if(S.stars>best)localStorage.setItem(BEST,S.stars)}catch{}
  modal(win?'✦ '+currentDungeon().name+'を踏破！ ✦':'✧ ミントはひと休み ✧',
-  `${win?currentDungeon().boss+'を倒した！':'今回はここまで。'}<br>集めた星屑：<b>${S.stars}</b>個／最高：<b>${Math.max(best,S.stars)}</b>個<br>${extra}<br><b>倉庫の装備と強化巻物は残る。消耗品は冒険ごとにリセット。</b>`,[
+  `${win?currentDungeon().boss+'を倒した！':'今回はここまで。'}<br>集めた星屑：<b>${S.stars}</b>個／最高：<b>${Math.max(best,S.stars)}</b>個<br>${extra}<br><b>倉庫の装備と強化巻物は残る。持ち込んだ基本装備は、死亡時に強化値だけ＋0に戻る。倒れたときの消耗品は持ち越せない。</b>`,[
    {text:'旅団の拠点へ',primary:true,action:openHome},{text:'同じ迷宮に再挑戦',action:()=>newRun(S.dungeon)}
   ]);
 }
@@ -937,6 +957,7 @@ function renderGear(warehouse,feedback=''){
  const intro=warehouse
   ?atBase()?'保管済みの装備は倒れても残ります。':'倉庫の装備は確認できます。装備を変更するには冒険を終えて帰還してください。'
   :'持ち込んだ装備と今回拾った装備を選べます。未保管の装備は倒れると失います。';
+ const basicsHelp='基本装備は死亡後も拠点で使えます。持ち込んだ基本の剣・槍・盾は、死亡すると強化値だけ＋0に戻ります。生還時は強化値を維持します。';
  const labels={sword:'⚔️ 剣・槍',shield:'🛡️ 盾',charm:'💍 アクセサリー'};
  const describe=id=>{
   const {slot,atk,def,note}=byId(id);
@@ -956,7 +977,7 @@ function renderGear(warehouse,feedback=''){
   }
  })));
  buttons.push({text:warehouse?'拠点へ戻る':'閉じる',action:warehouse?openHome:render});
- modal(heading,intro+(feedback?'<br>'+feedback:''),buttons);
+ modal(heading,intro+'<br>'+basicsHelp+(feedback?'<br>'+feedback:''),buttons);
  if(warehouse&&!atBase()){
   for(const button of [...$('choices').children].slice(0,-1))button.disabled=true;
  }
