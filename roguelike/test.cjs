@@ -373,7 +373,7 @@ G=defaultGear();newRun();S.ended=true;
 G.owned.push('spear1','shield1','charm1');
 openGear(true);click('三日月の槍');
 assert.ok(locked);assert.equal(equipped('sword'),'spear1');
-assert.ok($('choices').children.some(b=>b.textContent.includes('三日月の槍')&&b.textContent.includes('装備中')));
+assert.ok($('choices').children.some(b=>b.textContent.includes('🌟 装備中 ／ 三日月の槍')));
 click(byId('charm1').name);assert.ok(locked);assert.equal(G.equipped.charm,'charm1');
 click('拠点へ戻る');click('出発');click('星降る森');
 assert.equal(S.departure.sword,'spear1');assert.equal(S.departure.charm,'charm1');

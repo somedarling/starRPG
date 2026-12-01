@@ -915,7 +915,7 @@ function renderGear(warehouse,feedback=''){
  const describe=id=>{
   const {slot,atk,def,note}=byId(id);
   const field=!warehouse&&S.fieldGear.includes(id);
-  return `${labels[slot]} ${labelGear(id)}${field?'【未保管】':''}（攻${atk+(slot==='sword'?upgrade(id):0)}／防${def+(slot==='shield'?upgrade(id):0)}${note?'・'+note:''}）${equipped(slot)===id?' ✔装備中':''}`;
+  return `${labels[slot]} ${markedGear(id)}${field?'【未保管】':''}（攻${atk+(slot==='sword'?upgrade(id):0)}／防${def+(slot==='shield'?upgrade(id):0)}${note?'・'+note:''}）`;
  };
  const buttons=Object.keys(labels).flatMap(slot=>ids.filter(id=>byId(id).slot===slot).map(id=>({
   text:describe(id),keepOpen:true,action:()=>{
