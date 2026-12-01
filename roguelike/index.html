@@ -311,7 +311,7 @@ function generate(f,d,fieldGear=[]){
  }
  if(bossFloor)spawn(exitRoom,true);
  const houseCandidates=rooms.map((_,i)=>i).filter(i=>i&&i!==exitRoom);
- const houseRoom=!bossFloor&&rnd(100)<5?houseCandidates[rnd(houseCandidates.length)]:-1;
+ const houseRoom=!bossFloor&&(d!==0||f>=3)&&rnd(100)<5?houseCandidates[rnd(houseCandidates.length)]:-1;
  if(houseRoom>=0){
   place('gear',houseRoom);
   for(let i=5+rnd(4);i>0;i--)spawn(houseRoom);
@@ -503,7 +503,15 @@ function incomingDamage(power,pierce=0){
  const floor=safePower>=4?Math.ceil(safePower*.28):1;
  return Math.max(floor,Math.ceil(safePower*6/(6+armor)));
 }
-function enemyTurns(){let damage=0,effects=[],p=S.map.player;for(let e of S.map.enemies){
+function enemyTurns(){
+ let damage=0,effects=[],p=S.map.player;
+ const limit=Math.max(1,Math.floor(S.maxHp*.85));
+ function takeHit(power,pierce){
+  if(byId(equipped('shield'))?.guard&&rnd(100)<15)return;
+  const hit=Math.min(limit-damage,incomingDamage(power,pierce));
+  S.hp-=hit;damage+=hit;
+ }
+ for(let e of S.map.enemies){
 if(S.hp<=0)break;
 if(e.guardPoison>0)e.guardPoison--;if(e.guardSleep>0)e.guardSleep--;
 if(e.poison>0){e.poison--;e.hp-=Math.max(1,Math.ceil(e.maxHp*.05));if(e.hp<=0){effects.push(kill(e));continue}}
@@ -519,17 +527,16 @@ if(e.kind==='golem'){
  if(e.windup){
   e.windup=false;
   if(dist===1){
-   const hit=incomingDamage(e.damage+4,3);
-   if(!byId(equipped('shield'))?.guard||rnd(100)>=15){S.hp-=hit;damage+=hit}
+   takeHit(e.damage+4,3);
    effects.push(e.name+'が腕を振り下ろした！');
   }else effects.push(e.name+'の一撃をかわした！');
   continue;
  }
  if(dist===1){e.windup=true;effects.push('⚠️ '+e.name+'が腕を振り上げた！');continue}
 }
-if(e.boss&&e.windup){e.windup=false;if((e.x===p.x||e.y===p.y)&&Array.from({length:Math.max(0,dist-1)},(_,i)=>clearLine(e.x+Math.sign(p.x-e.x)*(i+1),e.y+Math.sign(p.y-e.y)*(i+1))).every(Boolean)){let hit=incomingDamage(e.damage+3,2);if(byId(equipped('shield'))?.guard&&rnd(100)<15)hit=0;S.hp-=hit;damage+=hit;effects.push(e.name+'の星光が炸裂！')}else effects.push(e.name+'の大技をかわした！');continue}
+if(e.boss&&e.windup){e.windup=false;if((e.x===p.x||e.y===p.y)&&Array.from({length:Math.max(0,dist-1)},(_,i)=>clearLine(e.x+Math.sign(p.x-e.x)*(i+1),e.y+Math.sign(p.y-e.y)*(i+1))).every(Boolean)){takeHit(e.damage+3,2);effects.push(e.name+'の星光が炸裂！')}else effects.push(e.name+'の大技をかわした！');continue}
 if(e.boss&&dist<=2&&rnd(100)<35){e.windup=true;effects.push('⚠️ '+e.name+'が星の力をためている！');continue}
-if(dist===1){let hit=incomingDamage(e.damage);if(byId(equipped('shield'))?.guard&&rnd(100)<15)hit=0;S.hp-=hit;damage+=hit;
+if(dist===1){takeHit(e.damage);
 if(e.trait==='poison'&&rnd(100)<25){if(poisonProtected())effects.push('装飾品が毒を防いだ！');else{S.poison=Math.max(S.poison,4);effects.push(e.name+'の攻撃でミントが毒を受けた！')}}
 if(e.trait==='sleep'&&S.sleepImmune===0&&rnd(100)<18){if(S.guardSleep>0||byId(equipped('charm'))?.effect==='sleep')effects.push('耳飾りが眠りを防いだ！');else{S.sleep=Math.max(S.sleep,1+rnd(2));effects.push(e.name+'の攻撃でミントが眠った！')}}continue}
 if(dist>5&&!sameRoom(e,p))continue;if(e.kind==='golem'&&S.turn%2===1)continue;
@@ -544,8 +551,9 @@ function spawnWanderingEnemy(roll=Math.random){
  const map=S.map;
  if(!map.visitedRooms)return;
  map.turnsOnFloor++;
- const interval=S.floor<=2?32:28;
- if(map.turnsOnFloor%interval!==0||map.reinforcementsLeft<=0||map.enemies.length>=map.enemyCap||roll()>=.55)return;
+ if(S.dungeon===0&&S.floor===1)return;
+ const interval=S.floor<=2?32:28,chance=S.dungeon===0&&S.floor===2 ? .35 : .55;
+ if(map.turnsOnFloor%interval!==0||map.reinforcementsLeft<=0||map.enemies.length>=map.enemyCap||roll()>=chance)return;
  const playerRoom=map.roomAt[key(map.player.x,map.player.y)];
  const occupiedRooms=new Set(map.enemies.map(e=>map.roomAt[key(e.x,e.y)]));
  const candidates=[];
