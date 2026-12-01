@@ -444,14 +444,14 @@ S.map=generate(S.floor,ENDLESS);
 const respawnMap=S.map,spawnPlayerRoom=respawnMap.roomAt[key(respawnMap.player.x,respawnMap.player.y)];
 respawnMap.enemies=[];
 const oldSeen=new Set(respawnMap.seen);
-for(let i=0;i<32;i++)spawnWanderingEnemy(()=>0);
+for(let i=0;i<28;i++)spawnWanderingEnemy(()=>0);
 assert.equal(respawnMap.enemies.length,0);
 for(const [room,area] of respawnMap.rooms.entries()){
  if(room===spawnPlayerRoom)continue;
  respawnMap.visitedRooms.add(room);
  for(const position of area.tiles)respawnMap.seen.add(position);
 }
-for(let i=0;i<31;i++)spawnWanderingEnemy(()=>0);
+for(let i=0;i<27;i++)spawnWanderingEnemy(()=>0);
 assert.equal(respawnMap.enemies.length,0);
 spawnWanderingEnemy(()=>.99);
 assert.equal(respawnMap.enemies.length,0);
@@ -461,7 +461,7 @@ for(let i=0;i<2048;i++){
  spawnWanderingEnemy(()=>0);
  assert.ok(respawnMap.enemies.length<=respawnMap.enemyCap);
  if(respawnMap.enemies.length===count)continue;
- assert.equal(i%32,31);assert.equal(respawnMap.enemies.length,count+1);
+ assert.equal(i%28,27);assert.equal(respawnMap.enemies.length,count+1);
  const fresh=respawnMap.enemies.at(-1),position=key(fresh.x,fresh.y),room=respawnMap.roomAt[position];
  assert.ok(respawnMap.visitedRooms.has(room)&&room!==spawnPlayerRoom);
  assert.ok(!respawnMap.contents[position]&&!isVisible(fresh.x,fresh.y));
@@ -469,24 +469,45 @@ for(let i=0;i<2048;i++){
  assert.equal(fresh.hp,createEnemy(fresh.kind,fresh.x,fresh.y,S.floor,ENDLESS).hp);
  reinforcements++;
 }
-assert.ok(reinforcements>=1);
+assert.equal(reinforcements,3);assert.equal(respawnMap.reinforcementsLeft,0);
+respawnMap.enemies=[];
+for(let i=0;i<280;i++)spawnWanderingEnemy(()=>0);
+assert.equal(respawnMap.enemies.length,0);
 assert.ok([...oldSeen].every(position=>respawnMap.seen.has(position)));
 respawnMap.enemyCap=respawnMap.enemies.length;
 const cappedCount=respawnMap.enemies.length;
 for(let i=0;i<128;i++)spawnWanderingEnemy(()=>0);
 assert.equal(respawnMap.enemies.length,cappedCount);
+newRun(ENDLESS);S.floor=20;
+S.map={...arena(),roomAt:Array(N*N).fill(-1),visitedRooms:new Set(),walkedCorridors:new Set(),
+ turnsOnFloor:27,reinforcementsLeft:3,enemyCap:2,exit:key(9,9)};
+const corridor=key(8,8);
+spawnWanderingEnemy(()=>0);assert.equal(S.map.enemies.length,0);
+S.map.walkedCorridors.add(corridor);S.map.turnsOnFloor=27;S.map.contents[corridor]='exit';
+spawnWanderingEnemy(()=>0);assert.equal(S.map.enemies.length,0);
+delete S.map.contents[corridor];S.map.turnsOnFloor=27;
+spawnWanderingEnemy(()=>0);
+assert.equal(S.map.enemies.length,1);assert.equal(key(S.map.enemies[0].x,S.map.enemies[0].y),corridor);
+assert.equal(S.map.enemies[0].xp,4);assert.ok(!isVisible(8,8));
+S.map.walkedCorridors.add(key(8,9));S.map.turnsOnFloor=27;
+spawnWanderingEnemy(()=>0);assert.equal(S.map.enemies.length,1);
 G=defaultGear();newRun();S.map=arena();S.maxHp=120;S.hp=120;
+const powers=[createEnemy('slime',1,1,1,0).damage,createEnemy('bat',1,1,8,1).damage,createEnemy('golem',1,1,80,ENDLESS).damage];
 const damages=[];
-for(const enhance of [0,5,10]){
- G.enhance.shield0=enhance;
- damages.push([2,5,createEnemy('golem',2,1,80,ENDLESS).damage].map(power=>incomingDamage(power)));
+for(const [id,upgradeLevel] of [['shield0',0],['shield4',0],['shield4',10]]){
+ S.departure.shield=id;G.enhance[id]=upgradeLevel;
+ damages.push(powers.map(power=>incomingDamage(power)));
 }
-assert.equal(damages[0][0],2);assert.ok(damages[2][1]>1);assert.ok(damages[2][2]>damages[2][1]);
+assert.equal(damages[0][0],2);assert.ok(damages[2][1]>=2);
 assert.ok(damages[2][2]<damages[1][2]&&damages[1][2]<damages[0][2]);
+assert.ok(damages[2][2]>damages[2][1]&&damages[2][1]>damages[2][0]);
+S.maxHp=12;S.departure.shield='shield0';
+assert.equal(incomingDamage(10000),7);assert.equal(incomingDamage(10000,3),9);
+S.maxHp=120;S.departure.shield='shield4';
 const robot=createEnemy('golem',2,1,8,1);S.map.enemies=[robot];
 const robotHp=S.hp;waitTurn();assert.equal(robot.windup,true);assert.equal(S.hp,robotHp);
 waitTurn();assert.ok(robotHp-S.hp>1);assert.equal(robot.windup,false);
-console.log('Damage [early, middle, endless 80F] by shield +0/+5/+10: '+JSON.stringify(damages));
+console.log('Damage [early, middle, endless 80F] by DEF 0/4/14: '+JSON.stringify(damages));
 function simulate(seed,dungeon,careful){
  let randomState=seed;
  Math.random=()=>((randomState=(Math.imul(randomState,1664525)+1013904223)>>>0)/4294967296);
