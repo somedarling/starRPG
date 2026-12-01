@@ -21,7 +21,7 @@ const env={assert,document,console,localStorage:{getItem:k=>stored.get(k)??null,
 const script=html.split('<script>')[1].split('</script>')[0];
 const tests=`
 const click=text=>[...$('choices').children].find(button=>button.textContent.includes(text)).onclick();
-let houses=0,roomsSampled=0,lootRoomsSampled=0;const roomCounts=new Set(),lootDistribution=new Map(),startSlots=new Set();
+let houses=0,houseEligible=0,normalScrolls=0,normalScrollFloors=0,roomsSampled=0,lootRoomsSampled=0;const roomCounts=new Set(),lootDistribution=new Map(),startSlots=new Set();
 let eventFloors=0;
 const eventPairs=[['cat','niboshi'],['researcher','stone']].map(([npc,item])=>({npc,item,onlyNpc:0,onlyItem:0,both:0,near:0}));
 for(let iteration=0;iteration<450;iteration++){
@@ -90,6 +90,11 @@ for(let iteration=0;iteration<450;iteration++){
    assert.ok(items.filter(id=>SUPPLIES[id]||['star','gear','scroll','pack'].includes(id)).length<=10);
   }
   if(d===0&&f<=2)assert.equal(m.houseRoom,-1);
+  if(f!==DUNGEONS[d].floors&&(d!==0||f>=3))houseEligible++;
+  if(f!==DUNGEONS[d].floors&&m.houseRoom<0){
+   normalScrollFloors++;if(Object.values(m.contents).includes('scroll'))normalScrolls++;
+  }
+  assert.ok(!Object.values(m.contents).some(id=>SUPPLIES[id]?.special));
   if(m.houseRoom>=0){
    houses++;
    const inRoom=(x,y)=>m.roomAt[key(x,y)]===m.houseRoom;
@@ -99,7 +104,10 @@ for(let iteration=0;iteration<450;iteration++){
   }
  }
 }
-assert.ok(houses>0);assert.equal(roomCounts.size,3);assert.equal(startSlots.size,9);
+assert.ok(houses/houseEligible>.065&&houses/houseEligible<.145);
+assert.ok(normalScrolls/normalScrollFloors>.12&&normalScrolls/normalScrollFloors<.23);
+console.log('Monster houses: '+houses+'/'+houseEligible+'; ordinary scroll floors: '+normalScrolls+'/'+normalScrollFloors);
+assert.equal(roomCounts.size,3);assert.equal(startSlots.size,9);
 for(const observed of lootDistribution.values())assert.ok(observed.size>=2);
 const share=lootRoomsSampled/roomsSampled;
 assert.ok(share>=.25&&share<=.35);
@@ -514,6 +522,42 @@ const robot=createEnemy('golem',2,1,8,1);S.map.enemies=[robot];
 const robotHp=S.hp;waitTurn();assert.equal(robot.windup,true);assert.equal(S.hp,robotHp);
 waitTurn();assert.ok(robotHp-S.hp>1);assert.equal(robot.windup,false);
 console.log('Damage [early, middle, endless 80F] by DEF 0/4/14: '+JSON.stringify(damages));
+G=defaultGear();newRun();S.map=arena();S.ended=true;
+G.trade.coin=6;G.gold=70;
+assert.equal(buyItem('talisman'),false);
+localStorage.setItem=()=>{throw Error('blocked')};
+assert.equal(exchangeCoin('talisman'),false);assert.equal(G.trade.coin,6);
+localStorage.setItem=originalSet;
+for(const id of ['talisman','polish','starMap'])assert.equal(exchangeCoin(id),true);
+assert.equal(G.trade.coin,0);assert.deepEqual(G.stock,{talisman:1,polish:1,starMap:1});assert.equal(G.gold,70);
+assert.equal(exchangeCoin('polish'),false);
+assert.equal(paidEnhance('shield0','gold',false),'素材・所持金・利用回数を確認してください。');
+newRun(0,true);S.map=arena();S.hp=1;S.bag.talisman=2;
+const lethal=createEnemy('slime',2,1,1,0);
+S.map.enemies=[lethal];S.turn=2;tick('テスト');
+assert.equal(S.hp,1);assert.equal(S.bag.talisman,1);assert.match($('status').textContent,/致命傷を防いだ/);
+S.map.enemies=[];S.hp=10;S.map.exit=key(9,9);S.map.contents[key(8,8)]='gear';S.map.roomAt[key(8,8)]=1;
+const oldTurns=S.turn;
+useItem('starMap');assert.equal(S.turn,oldTurns+1);assert.equal(S.map.seen.size,N*N);
+assert.ok($('modalbody').children.at(-1).children[key(8,8)].className==='chest');
+assert.ok(!isVisible(8,8));locked=false;
+assert.equal(S.bag.starMap,undefined);
+const polishTurn=S.turn;paidEnhance('shield0','polish',true);
+assert.equal(G.enhance.shield0,1);assert.equal(S.turn,polishTurn+1);assert.equal(S.bag.polish,undefined);
+S.floor=1;S.turn=30;confirmReturn();click('帰還して保管する');assert.equal(!!G.forgeReady,false);
+newRun();S.map=arena();S.floor=2;S.turn=19;
+confirmReturn();click('帰還して保管する');assert.equal(!!G.forgeReady,false);
+newRun();S.map=arena();S.floor=2;S.turn=20;
+confirmReturn();click('帰還して保管する');assert.equal(G.forgeReady,true);
+const fee=goldForgePrice(1),beforeGold=G.gold;
+localStorage.setItem=()=>{throw Error('blocked')};
+assert.match(paidEnhance('shield0','gold',false),/保存に失敗/);
+assert.equal(G.gold,beforeGold);assert.equal(G.enhance.shield0,1);assert.equal(G.forgeReady,true);
+localStorage.setItem=originalSet;
+paidEnhance('shield0','gold',false);assert.equal(G.enhance.shield0,2);assert.equal(G.gold,beforeGold-fee);
+assert.equal(G.forgeReady,false);
+assert.match(paidEnhance('shield0','gold',false),/利用回数/);
+assert.ok(goldForgePrice(9)>goldForgePrice(5));assert.equal(upgrade('shield0'),2);
 function simulate(seed,dungeon,careful){
  let randomState=seed;
  Math.random=()=>((randomState=(Math.imul(randomState,1664525)+1013904223)>>>0)/4294967296);
