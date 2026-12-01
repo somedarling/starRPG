@@ -985,6 +985,9 @@ function openEquipmentDiscard(){
  buttons.push({text:'メニューに戻る',action:openMenu});
  modal('拾った装備を処分','この冒険で拾った未保管の装備を選べます。',buttons);
 }
+function markedGear(id){
+ return (equipped(byId(id).slot)===id?'🌟 装備中 ／ ':'')+labelGear(id);
+}
 function originalGearStats(id){
  const {atk,def,note}=byId(id);
  return '基本：攻撃 '+atk+' ／ 防御 '+def+(note?' ／ '+note:'');
@@ -1000,8 +1003,8 @@ function openShop(message=''){
  }
  for(const id of G.owned){
   const price=equipmentPrice(id);
-  if(price>0)buttons.push({text:'装備倉庫：'+labelGear(id)+' ／ '+price+'G ／ '+originalGearStats(id),action:()=>confirmSale('gear',id)});
-  else buttons.push({text:labelGear(id)+' ／ 売却不可：'+(protectedGear(id)?'基本装備':'装備中・持ち込み中')+' ／ '+originalGearStats(id),disabled:true});
+  if(price>0)buttons.push({text:'装備倉庫：'+markedGear(id)+' ／ '+price+'G ／ '+originalGearStats(id),action:()=>confirmSale('gear',id)});
+  else buttons.push({text:markedGear(id)+' ／ 売却不可：'+(protectedGear(id)?'基本装備':'装備中・持ち込み中')+' ／ '+originalGearStats(id),disabled:true});
  }
  buttons.push({text:'拠点へ戻る',action:openHome});
  modal('🪙 売却','所持金：'+G.gold+'G<br>基本装備は初期装備を守るため売れません。小判・鍵・交換用の品・脱出の巻物は進行に必要なため保護されています。支給品も売却できません。'+(message?'<br>'+message:''),buttons);
@@ -1104,10 +1107,10 @@ function openForge(field=false,message=''){
   const {item,type,level,error}=enhancementCost(id,field);
   const attribute=type==='shield'?'防御':'攻撃',base=type==='shield'?item.def:item.atk;
   const material=type==='shield'?'盾強化の巻物':'武器強化の巻物';
-  return {text:labelGear(id)+' ／ '+(error||attribute+' '+(base+level)+'→'+(base+level+1))+' ／ '+material+'1枚 ／ '+originalGearStats(id),disabled:!!error,
+  return {text:markedGear(id)+' ／ '+(error||attribute+' '+(base+level)+'→'+(base+level+1))+' ／ '+material+'1枚 ／ '+originalGearStats(id),disabled:!!error,
    action:()=>{
     if(!field){openForge(false,strengthen(id,false));return}
-    modal('装備を強化する？',labelGear(id)+'：'+attribute+' '+(base+level)+'→'+(base+level+1)+'。'+material+'1枚と1ターンを使います。<br>'+originalGearStats(id),[
+    modal('装備を強化する？',markedGear(id)+'：'+attribute+' '+(base+level)+'→'+(base+level+1)+'。'+material+'1枚と1ターンを使います。<br>'+originalGearStats(id),[
      {text:'強化する',primary:true,action:()=>strengthen(id,true)},
      {text:'戻る',action:()=>openForge(true)}
     ]);
