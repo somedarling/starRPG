@@ -35,16 +35,17 @@ h1{color:#3b271f}.sub,.help,footer{color:#4c4038}
 .remembered-floor{background:#7cab99}.remembered-wall{background:#6d5145}
 .overview{max-width:280px;margin:12px auto;display:grid;grid-template-columns:repeat(19,minmax(0,1fr));gap:1px;background:#49382f;padding:4px;border-radius:7px}
 .overview span{aspect-ratio:1}.overview .here{background:#fff}.overview .stairs{background:#ffcf68}
-.hud-stats .caution{background:#fff0d9;color:#8a400e}.hud-stats .caution span{color:#8a400e}
-.hud-stats .danger{background:#fae5e4;color:#9b292c}.hud-stats .danger span{color:#9b292c}
+.hud-stats .caution{background:#ffe1b2;color:#74330c}.hud-stats .caution span{color:#8a400e}
+.hud-stats .danger{background:#ffd7d6;color:#861d27}.hud-stats .danger span{color:#9b292c}
 .hud .caution .hp>div{background:#d47426}.hud .danger .hp>div{background:#c2494e}
+.hud-stats .vital-alert{display:block;font-weight:800;line-height:1.15;margin-top:2px}.hud-stats .vital-alert.hidden{display:none}
 #hp-alert-frame{position:fixed;z-index:4;inset:0;box-shadow:inset 0 0 0 2px #be4d5870,inset 0 0 11px #be4d5835;pointer-events:none}
 .modal button:disabled{opacity:.55;cursor:default}
 </style></head><body><main><h1>✦ ミントと星屑の迷宮 ✦</h1><p class="sub">星屑旅団の剣士ミントと、ちいさな星空ローグライク</p><section class="panel"><section class="hud" aria-label="冒険の状態">
  <div class="hud-loc"><strong id="region"></strong><span id="floor">1階</span></div>
  <div class="hud-stats">
-  <div id="health-stat"><span>体力</span> <strong id="health">12/12</strong><div class="hp"><div id="hpbar"></div></div></div>
-  <div id="food-stat"><span>満腹度</span> <strong id="food">100/100</strong><div class="hp foodbar"><div id="foodbar"></div></div></div>
+  <div id="health-stat"><span>体力</span> <strong id="health">12/12</strong><span class="vital-alert hidden" id="health-alert"></span><div class="hp"><div id="hpbar"></div></div></div>
+  <div id="food-stat"><span>満腹度</span> <strong id="food">100/100</strong><span class="vital-alert hidden" id="food-alert"></span><div class="hp foodbar"><div id="foodbar"></div></div></div>
   <div><span>星屑</span> <strong id="stars">0</strong></div>
   <div><span>小判</span> <strong id="coins">0</strong></div>
   <div><span>ゴールド</span> <strong id="gold">0</strong></div>
@@ -227,7 +228,8 @@ function fixtureFits(grid,roomAt,start,exit,occupied,position){
  if(neighbors.some(v=>!grid[key(v.x,v.y)]&&roomAt[key(v.x,v.y)]!==room))return false;
  const blocked=new Set([...occupied,position]);
  const reachable=reachableFloor(grid,start,blocked);
- return (exit===undefined||reachable.has(exit))&&reachable.size===grid.filter(value=>!value).length-blocked.size;
+ return (exit===undefined||reachable.has(exit))&&reachable.size===grid.filter(value=>!value).length-blocked.size&&
+  [...blocked].every(tile=>near(...xy(tile)).some(v=>reachable.has(key(v.x,v.y))));
 }
 function generate(f,d,fieldGear=[]){
  const grid=Array(N*N).fill(1),roomAt=Array(N*N).fill(-1);
@@ -347,7 +349,7 @@ function generate(f,d,fieldGear=[]){
  if(rnd(100)<5)place('rareBread',starterRoom);
  if(rnd(100)<8)place('pack',lastRoom);
 
- return {grid,roomAt,rooms,contents,rewards,lootRooms,enemies,exit,roomLinks:links,exitDepth:deepest,seen:new Set(),player,houseRoom,houseSeen:false,stock:supplies[rnd(supplies.length)]};
+ return {grid,roomAt,rooms,contents,rewards,lootRooms,enemies,exit,roomLinks:links,exitDepth:deepest,seen:new Set(),visitedRooms:new Set(),turnsOnFloor:0,enemyCap:Math.min(24,enemies.length+2),player,houseRoom,houseSeen:false,stock:supplies[rnd(supplies.length)]};
 }
 function sameRoom(a,b){
  const room=S.map.roomAt[key(a.x,a.y)];
@@ -358,6 +360,8 @@ function isVisible(x,y){
  return sameRoom(p,{x,y})||Math.max(Math.abs(p.x-x),Math.abs(p.y-y))<=2;
 }
 function showVisible(){
+ const room=S.map.roomAt[key(S.map.player.x,S.map.player.y)];
+ if(room>=0)S.map.visitedRooms?.add(room);
  for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(isVisible(x,y))S.map.seen.add(key(x,y));
 }
 function firstStep(from,target,canEnter){
@@ -392,12 +396,17 @@ function boardOrigin(map){
  return camera;
 }
 function hungerStage(food){return food<=0?3:food<=15?2:food<=30?1:0}
+function vitalAlert(id,text){
+ const label=$(id);label.textContent=text;label.className=text?'vital-alert':'vital-alert hidden';
+}
 function renderVitals(){
  const hpRate=S.hp/S.maxHp;
  $('health-stat').className=hpRate<=.3?'danger':'';
  $('hp-alert-frame').className=hpRate<=.15?'':'hidden';
+ vitalAlert('health-alert',hpRate<=.15?'⚠ 瀕死':hpRate<=.3?'⚠ 危険':'');
  const stage=hungerStage(S.food);
  $('food-stat').className=stage>=2?'danger':stage===1?'caution':'';
+ vitalAlert('food-alert',['','⚠ 空腹','⚠ 空腹！','⚠ 飢餓'][stage]);
 }
 function render(){if(!S)return;renderVitals();showVisible();$('level').textContent='Lv.'+S.level;$('experience').textContent='EXP '+S.xp+'/'+xpToNext();$('region').textContent=currentDungeon().name;$('coins').textContent=G.trade.coin;$('gold').textContent=G.gold;$('floor').textContent=(S.dungeon===ENDLESS?S.floor:S.floor+' / '+currentDungeon().floors)+'階 · 向き '+facingArrow();$('stars').textContent=S.stars;$('health').textContent=`${Math.max(0,S.hp)}/${S.maxHp}`;$('atk').textContent=attack();$('def').textContent=defense();$('food').textContent=`${S.food}/${S.maxFood}`;$('conditions').textContent=`状態：${S.poison>0?'☠️ 毒 残り'+S.poison+'ターン':'正常'}${S.sleep>0?' ／ 💤 眠り 残り'+S.sleep+'ターン':''}${S.guardPoison?' ／ 毒予防 '+S.guardPoison:''}${S.guardSleep?' ／ 眠り予防 '+S.guardSleep:''}`;$('hpbar').style.width=`${Math.max(0,100*S.hp/S.maxHp)}%`;$('foodbar').style.width=`${100*S.food/S.maxFood}%`;
 $('bag').textContent='🎒 持ち物 '+usedSlots()+'/'+S.capacity;
@@ -494,7 +503,7 @@ if(e.poison>0){e.poison--;e.hp-=Math.max(1,Math.ceil(e.maxHp*.05));if(e.hp<=0){e
 if(e.sleep>0){e.sleep--;e.windup=false;continue}
 if(e.confused>0){
  e.confused--;e.windup=false;
- const moves=near(e.x,e.y).filter(v=>clearLine(v.x,v.y)&&!enemyAt(v.x,v.y)&&(v.x!==p.x||v.y!==p.y));
+ const moves=near(e.x,e.y).filter(v=>clearLine(v.x,v.y)&&!enemyAt(v.x,v.y)&&(v.x!==p.x||v.y!==p.y)&&S.map.contents[key(v.x,v.y)]!=='exit'&&!FIXTURES.has(S.map.contents[key(v.x,v.y)]));
  if(!e.boss&&moves.length)Object.assign(e,moves[rnd(moves.length)]);
  continue;
 }
@@ -520,10 +529,33 @@ if(dist>5&&!sameRoom(e,p))continue;if(e.kind==='golem'&&S.turn%2===1)continue;
 const next=firstStep(e,p,v=>{
  const tile=S.map.contents[key(v.x,v.y)];
  return clearLine(v.x,v.y)&&!enemyAt(v.x,v.y)&&
-  (distance(v,p)===0||(!['cat','merchant','researcher','vault'].includes(tile)&&distance(v,p)<=6));
+  (distance(v,p)===0||(tile!=='exit'&&!FIXTURES.has(tile)&&distance(v,p)<=6));
 });
 if(next&&rnd(100)<(e.kind==='bat'?100:S.floor>=5?92:84))Object.assign(e,next);
 }return {damage,effects}}
+function spawnWanderingEnemy(roll=Math.random){
+ const map=S.map;
+ if(!map.visitedRooms)return;
+ map.turnsOnFloor++;
+ if(map.turnsOnFloor%32!==0||map.enemies.length>=map.enemyCap||!map.visitedRooms.size||roll()>=.45)return;
+ const playerRoom=map.roomAt[key(map.player.x,map.player.y)];
+ const occupiedRooms=new Set(map.enemies.map(e=>map.roomAt[key(e.x,e.y)]));
+ const candidates=[];
+ for(const room of map.visitedRooms){
+  if(room===playerRoom||occupiedRooms.has(room))continue;
+  for(const position of map.rooms[room].tiles){
+   if(map.contents[position]||position===map.exit||map.grid[position])continue;
+   const [x,y]=xy(position);
+   if(distance(map.player,{x,y})<6||isVisible(x,y))continue;
+   const neighbors=near(x,y);
+   if(neighbors.length===4&&neighbors.every(v=>map.roomAt[key(v.x,v.y)]===room&&!map.grid[key(v.x,v.y)]))candidates.push({x,y});
+  }
+ }
+ if(!candidates.length)return;
+ const {x,y}=candidates[rnd(candidates.length)];
+ const pool=enemyPool(S.dungeon,S.floor);
+ map.enemies.push(createEnemy(pool[rnd(pool.length)],x,y,S.floor,S.dungeon));
+}
 function tick(msg){
  if(S.ended)return;
  S.turn++;
@@ -541,6 +573,7 @@ function tick(msg){
  if(S.sleepImmune>0)S.sleepImmune--;const r=enemyTurns();if(S.guardPoison>0)S.guardPoison--;if(S.guardSleep>0)S.guardSleep--;if(r.damage)msg+=` 敵から${r.damage}ダメージ！`;
  if(r.effects.length)msg+=' '+r.effects.join(' ');
  if(S.turn%3===0&&S.hp>0&&S.hp<S.maxHp&&S.food>0&&!poisoned&&S.poison===0){S.hp++;msg+=' 自然回復でHP＋1。'}
+ if(S.hp>0)spawnWanderingEnemy();
  setStatus(msg);render();if(S.hp<=0)endGame(false)
 }
 function isSpear(){return !!byId(equipped('sword'))?.reach}
@@ -700,11 +733,16 @@ function useItem(id){
  const item=SUPPLIES[id];
  if(item.effect){
   const [dx,dy]=S.facing;
-  const {enemy}=traceItem(dx,dy,SCROLL_RANGE);
-  if(!enemy){setStatus('向いている方向の2マス以内に届く敵がいない。巻物は使わなかった。');return}
+  const player=S.map.player, roomRain=id==='meteor'&&S.map.roomAt[key(player.x,player.y)]>=0;
+  const {enemy}=roomRain?{}:traceItem(dx,dy,SCROLL_RANGE);
+  const targets=roomRain?S.map.enemies.filter(target=>sameRoom(player,target)):enemy?[enemy]:[];
+  if(!targets.length){
+   setStatus(roomRain?'この部屋に敵がいない。巻物は使わなかった。':'向いている方向の2マス以内に届く敵がいない。巻物は使わなかった。');return;
+  }
   if(loseTurnToSleep())return;
   spendItem(id);
-  tick(item.name+'が'+enemy.name+'に効いた。'+affectEnemy(id,enemy,dx,dy));
+  const hit=targets.map(target=>affectEnemy(id,target,dx,dy)).join(' ');
+  tick(roomRain?item.name+'が室内の敵'+targets.length+'体に効いた。'+hit:item.name+'が'+enemy.name+'に効いた。'+hit);
   return;
  }
  if(loseTurnToSleep())return;
@@ -762,7 +800,7 @@ function openItem(id){
  )});
  if(canDiscardSupply(id))actions.push({text:'1個捨てる',action:()=>confirmDiscard(id)});
  actions.push({text:'持ち物に戻る',action:openBag});
- modal(item.name,id==='escape'?'無限ダンジョンから装備と消耗品を持ち帰れます。':item.effect?'向き '+facingArrow()+' ／ 壁に遮られない2マス先まで、最初の敵1体に効きます。':'',actions);
+ modal(item.name,id==='escape'?'無限ダンジョンから装備と消耗品を持ち帰れます。':id==='meteor'?'室内では同じ部屋の敵すべてに命中。通路では向き '+facingArrow()+' の2マス以内、最初の敵1体に効きます。':item.effect?'向き '+facingArrow()+' ／ 壁に遮られない2マス先まで、最初の敵1体に効きます。':'',actions);
 }
 function openBag(){
  if(S.ended||locked)return;

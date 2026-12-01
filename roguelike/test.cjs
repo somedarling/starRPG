@@ -228,6 +228,17 @@ target=prepareScroll('blind');useItem('blind');assert.ok(target.confused>0);asse
 target=prepareScroll('gale');target.sleep=3;
 useItem('gale');assert.equal(target.x,6);assert.equal(S.map.player.x,1);assert.equal(S.map.player.y,1);
 target=prepareScroll('meteor');useItem('meteor');assert.equal(S.map.enemies.length,0);assert.equal(S.hp,12);
+target=prepareScroll('meteor');target.sleep=3;target.hp=20;
+const distant=createEnemy('golem',10,9,1,0);distant.hp=20;distant.sleep=3;
+const hall=createEnemy('golem',2,1,1,0);hall.sleep=3;S.map.roomAt[key(2,1)]=-1;
+const other=createEnemy('golem',4,1,1,0);other.sleep=3;S.map.roomAt[key(4,1)]=1;
+const amounts=[hall.hp,other.hp];S.map.enemies.push(distant,hall,other);
+useItem('meteor');assert.equal(target.hp,8);assert.equal(distant.hp,8);
+assert.deepEqual([hall.hp,other.hp],amounts);assert.equal(S.turn,1);assert.equal(S.bag.meteor,1);
+S.map.enemies=[hall,other];useItem('meteor');assert.equal(S.turn,1);assert.equal(S.bag.meteor,1);
+S.map.roomAt[key(1,1)]=-1;S.map.grid[key(2,1)]=1;useItem('meteor');assert.equal(S.turn,1);
+S.map.grid[key(2,1)]=0;useItem('meteor');assert.equal(S.turn,2);assert.equal(other.hp,amounts[1]);
+
 for(const id of ['sleepScroll','poisonScroll','blind','gale','meteor']){
  target=prepareScroll(id);target.sleep=3;const hp=target.hp;
  throwItem(id,1,0);
@@ -411,15 +422,52 @@ openForge(false);assert.match($('modalbody').children[1].innerHTML,/費用：0G.
 click('拠点へ戻る');
 newRun();S.map=arena();S.maxHp=20;S.hp=6;render();
 assert.equal($('health-stat').className,'danger');assert.equal($('hp-alert-frame').className,'hidden');
-S.hp=3;render();assert.equal($('hp-alert-frame').className,'');
-S.hp=7;render();assert.equal($('health-stat').className,'');assert.equal($('hp-alert-frame').className,'hidden');
+assert.match($('health-alert').textContent,/危険/);
+S.hp=3;render();assert.equal($('hp-alert-frame').className,'');assert.match($('health-alert').textContent,/瀕死/);
+S.hp=7;render();assert.equal($('health-alert').textContent,'');assert.equal($('health-stat').className,'');assert.equal($('hp-alert-frame').className,'hidden');
 S.food=31;waitTurn();assert.match($('status').textContent,/お腹が空いてきた/);
-assert.equal($('food-stat').className,'caution');
+assert.equal($('food-stat').className,'caution');assert.match($('food-alert').textContent,/空腹/);
 waitTurn();assert.doesNotMatch($('status').textContent,/お腹が空いてきた/);
 S.food=16;waitTurn();assert.match($('status').textContent,/お腹がペコペコだ/);
-assert.equal($('food-stat').className,'danger');waitTurn();assert.doesNotMatch($('status').textContent,/お腹がペコペコだ/);
+assert.equal($('food-stat').className,'danger');assert.match($('food-alert').textContent,/空腹/);waitTurn();assert.doesNotMatch($('status').textContent,/お腹がペコペコだ/);
 S.food=1;S.hp=15;waitTurn();assert.match($('status').textContent,/満腹度が0/);waitTurn();assert.doesNotMatch($('status').textContent,/満腹度が0/);
 useItem('bread');assert.equal($('food-stat').className,'');S.food=31;waitTurn();assert.match($('status').textContent,/お腹が空いてきた/);
+newRun(ENDLESS);S.floor=10000;
+S.map=generate(S.floor,ENDLESS);
+const respawnMap=S.map,spawnPlayerRoom=respawnMap.roomAt[key(respawnMap.player.x,respawnMap.player.y)];
+respawnMap.enemies=[];
+const oldSeen=new Set(respawnMap.seen);
+for(let i=0;i<32;i++)spawnWanderingEnemy(()=>0);
+assert.equal(respawnMap.enemies.length,0);
+for(const [room,area] of respawnMap.rooms.entries()){
+ if(room===spawnPlayerRoom)continue;
+ respawnMap.visitedRooms.add(room);
+ for(const position of area.tiles)respawnMap.seen.add(position);
+}
+for(let i=0;i<31;i++)spawnWanderingEnemy(()=>0);
+assert.equal(respawnMap.enemies.length,0);
+spawnWanderingEnemy(()=>.99);
+assert.equal(respawnMap.enemies.length,0);
+let reinforcements=0;
+for(let i=0;i<2048;i++){
+ const count=respawnMap.enemies.length;
+ spawnWanderingEnemy(()=>0);
+ assert.ok(respawnMap.enemies.length<=respawnMap.enemyCap);
+ if(respawnMap.enemies.length===count)continue;
+ assert.equal(i%32,31);assert.equal(respawnMap.enemies.length,count+1);
+ const fresh=respawnMap.enemies.at(-1),position=key(fresh.x,fresh.y),room=respawnMap.roomAt[position];
+ assert.ok(respawnMap.visitedRooms.has(room)&&room!==spawnPlayerRoom);
+ assert.ok(!respawnMap.contents[position]&&!isVisible(fresh.x,fresh.y));
+ assert.ok(near(fresh.x,fresh.y).every(v=>respawnMap.roomAt[key(v.x,v.y)]===room));
+ assert.equal(fresh.hp,createEnemy(fresh.kind,fresh.x,fresh.y,S.floor,ENDLESS).hp);
+ reinforcements++;
+}
+assert.ok(reinforcements>=1);
+assert.ok([...oldSeen].every(position=>respawnMap.seen.has(position)));
+respawnMap.enemyCap=respawnMap.enemies.length;
+const cappedCount=respawnMap.enemies.length;
+for(let i=0;i<128;i++)spawnWanderingEnemy(()=>0);
+assert.equal(respawnMap.enemies.length,cappedCount);
 G=defaultGear();newRun();S.map=arena();S.maxHp=120;S.hp=120;
 const damages=[];
 for(const enhance of [0,5,10]){
