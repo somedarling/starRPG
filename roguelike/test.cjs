@@ -89,6 +89,7 @@ for(let iteration=0;iteration<450;iteration++){
    assert.ok(items.includes('potion')||items.includes('herb'));
    assert.ok(items.filter(id=>SUPPLIES[id]||['star','gear','scroll','pack'].includes(id)).length<=10);
   }
+  if(d===0&&f<=2)assert.equal(m.houseRoom,-1);
   if(m.houseRoom>=0){
    houses++;
    const inRoom=(x,y)=>m.roomAt[key(x,y)]===m.houseRoom;
@@ -503,7 +504,12 @@ assert.ok(damages[2][2]<damages[1][2]&&damages[1][2]<damages[0][2]);
 assert.ok(damages[2][2]>damages[2][1]&&damages[2][1]>damages[2][0]);
 S.maxHp=12;S.departure.shield='shield0';
 assert.equal(incomingDamage(10000),7);assert.equal(incomingDamage(10000,3),9);
-S.maxHp=120;S.departure.shield='shield4';
+S.hp=S.maxHp=12;S.departure.shield='shield0';
+S.map.enemies=near(1,1).map(({x,y})=>createEnemy('bat',x,y,10000,ENDLESS));
+const crowd=enemyTurns();
+assert.equal(crowd.damage,10);assert.equal(S.hp,2);
+S.map.enemies=[];
+S.maxHp=120;S.departure.shield='shield4';S.hp=120;
 const robot=createEnemy('golem',2,1,8,1);S.map.enemies=[robot];
 const robotHp=S.hp;waitTurn();assert.equal(robot.windup,true);assert.equal(S.hp,robotHp);
 waitTurn();assert.ok(robotHp-S.hp>1);assert.equal(robot.windup,false);
