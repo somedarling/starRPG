@@ -34,7 +34,7 @@ h1{color:#3b271f}.sub,.help,footer{color:#4c4038}
 .battle-stats{margin:3px 4px;font-size:12px;color:#58483d}
 .remembered-floor{background:#7cab99}.remembered-wall{background:#6d5145}
 .overview{max-width:280px;margin:12px auto;display:grid;grid-template-columns:repeat(19,minmax(0,1fr));gap:1px;background:#49382f;padding:4px;border-radius:7px}
-.overview span{aspect-ratio:1}.overview .here{background:#fff}.overview .stairs{background:#ffcf68}
+.overview span{aspect-ratio:1}.overview .here{background:#fff}.overview .stairs{background:#ffcf68}.overview .chest{background:#eeb4da;outline:1px solid #704063;outline-offset:-1px}
 .hud-stats .caution{background:#ffe1b2;color:#74330c}.hud-stats .caution span{color:#8a400e}
 .hud-stats .danger{background:#ffd7d6;color:#861d27}.hud-stats .danger span{color:#9b292c}
 .hud .caution .hp>div{background:#d47426}.hud .danger .hp>div{background:#c2494e}
@@ -82,15 +82,16 @@ const ITEMS=[
 {id:'rareCharm',name:'彗星のお守り',slot:'charm',atk:0,def:0,rare:true,effect:'leech',note:'敵撃破時15%でHP5回復'},
 {id:'rareCharm2',name:'星巡りの指輪',slot:'charm',atk:0,def:0,rare:true,effect:'spark',note:'攻撃時20%で追加の星撃'},
 {id:'rareCharm3',name:'星の王冠',slot:'charm',atk:0,def:0,rare:true,effect:'crown',note:'毒無効・満腹度減少半分'}];
-const byId=id=>ITEMS.find(v=>v.id===id),defaultGear=()=>({owned:['sword0','shield0','charm0'],equipped:{sword:'sword0',shield:'shield0',charm:'charm0'},enhance:{},scrolls:{weapon:0,shield:0},unlocked:0,cleared:[],gold:0,stock:{},trade:{niboshi:0,coin:0,stone:0,starKey:0}});
+const byId=id=>ITEMS.find(v=>v.id===id),defaultGear=()=>({owned:['sword0','shield0','charm0'],equipped:{sword:'sword0',shield:'shield0',charm:'charm0'},enhance:{},scrolls:{weapon:0,shield:0},unlocked:0,cleared:[],gold:0,forgeReady:false,stock:{},trade:{niboshi:0,coin:0,stone:0,starKey:0}});
 const upgrade=id=>Math.max(0,Math.min(10,Number(S?.fieldEnhance?.[id]??G.enhance?.[id])||0));
 const labelGear=id=>`${byId(id).name}${upgrade(id)?' ＋'+upgrade(id):''}`;
 
 let G=defaultGear(),S=null,locked=false;const currentDungeon=()=>DUNGEONS[S?.dungeon??0];
 const inEndless=()=>S?.dungeon===ENDLESS&&!S.ended;
 const protectedGear=id=>['sword0','shield0','charm0','spear0'].includes(id);
-const canDiscardSupply=id=>!!SUPPLIES[id]&&id!=='escape';
+const canDiscardSupply=id=>!!SUPPLIES[id]&&id!=='escape'&&!SUPPLIES[id].special;
 function loadGear(){try{let o=JSON.parse(localStorage.getItem(SAVE)||localStorage.getItem('mint-labyrinth-v6-gear')||localStorage.getItem('mint-labyrinth-v5-gear')||localStorage.getItem('mint-labyrinth-v4-gear')||localStorage.getItem('mint-labyrinth-v3-gear')||localStorage.getItem('mint-labyrinth-v2-gear'));if(o&&Array.isArray(o.owned)&&o.equipped&&['sword','shield','charm'].every(slot=>byId(o.equipped[slot])?.slot===slot&&o.owned.includes(o.equipped[slot]))){G={owned:[...new Set([...defaultGear().owned,...o.owned.filter(x=>!!byId(x))])],equipped:o.equipped,enhance:{},scrolls:{weapon:0,shield:0},unlocked:Math.max(0,Math.min(3,Number(o.unlocked)||0)),cleared:Array.isArray(o.cleared)?o.cleared.filter(x=>Number.isInteger(x)&&x>=0&&x<4):[]};for(const id of G.owned){if(byId(id).slot!=='charm')G.enhance[id]=Math.max(0,Math.min(10,Math.floor(Number(o.enhance?.[id])||0)))}G.scrolls.weapon=Math.max(0,Math.floor(Number(o.scrolls?.weapon)||0));G.scrolls.shield=Math.max(0,Math.floor(Number(o.scrolls?.shield)||0));G.gold=Number.isSafeInteger(o.gold)&&o.gold>=0?o.gold:0;
+G.forgeReady=o.forgeReady===true;
 G.stock={};
 for(const id of Object.keys(SUPPLIES)){
  const count=o.stock?.[id];
@@ -121,6 +122,12 @@ function equipItem(id,warehouse){
  else S.fieldEquip[slot]=id;
  return '';
 }
+function returnedSpecialSupplies(){
+ const stock={...G.stock};
+ for(const [id,count] of Object.entries(S.bag))if(SUPPLIES[id]?.special)stock[id]=(stock[id]||0)+count;
+ return stock;
+}
+function earnedForgeUse(){return G.forgeReady===true||S.floor>=2&&S.turn>=20}
 function storeEquipment(progress={}){
  const next={...G,...progress,owned:[...new Set([...G.owned,...S.fieldGear])],equipped:{...G.equipped,...S.fieldEquip},enhance:{...G.enhance,...S.fieldEnhance}};
  if(!saveGear(next))return false;
@@ -191,7 +198,10 @@ const SUPPLIES={
  poisonDrink:{name:'毒よけドリンク',icon:'🧃'},
  sleepScroll:{name:'眠りの巻物',icon:'📜',effect:'sleep'},poisonScroll:{name:'毒の巻物',icon:'📜',effect:'poison'},
  gale:{name:'暴風の巻物',icon:'📜',effect:'gale'},blind:{name:'目くらましの巻物',icon:'📜',effect:'confused'},
- meteor:{name:'流星雨の巻物',icon:'📜',effect:'meteor'}
+ meteor:{name:'流星雨の巻物',icon:'📜',effect:'meteor'},
+ talisman:{name:'星屑の護符',icon:'🪬',special:true,note:'持っていると致命的な敵の攻撃を防ぎ、HP1で生き残ります。発動ごとに1個消費します。'},
+ polish:{name:'流星の研磨石',icon:'💠',special:true,note:'剣・槍・盾のいずれかを＋1（上限＋10）。迷宮内では1ターン。'},
+ starMap:{name:'星図の巻物',icon:'🗺️',special:true,note:'今いる階の部屋・通路・階段・宝箱を地図に記録します。敵や罠は表示しません。'}
 };
 const TREASURES={
  niboshi:{name:'にぼし',icon:'🐟'},coin:{name:'小判',icon:'🪙'},stone:{name:'妙にきれいな石',icon:'💎'},starKey:{name:'星印の鍵',icon:'🗝️'}
@@ -311,11 +321,12 @@ function generate(f,d,fieldGear=[]){
  }
  if(bossFloor)spawn(exitRoom,true);
  const houseCandidates=rooms.map((_,i)=>i).filter(i=>i&&i!==exitRoom);
- const houseRoom=!bossFloor&&(d!==0||f>=3)&&rnd(100)<5?houseCandidates[rnd(houseCandidates.length)]:-1;
+ const houseChance=d===0?(f<3?0:8):f<=2?6:f<=5?10:12;
+ const houseRoom=!bossFloor&&rnd(100)<houseChance?houseCandidates[rnd(houseCandidates.length)]:-1;
  if(houseRoom>=0){
   place('gear',houseRoom);
   for(let i=5+rnd(4);i>0;i--)spawn(houseRoom);
-  for(const type of ['scroll','herb',...Array.from({length:rnd(3)},()=>rnd(2)?'goodHerb':'meteor')])place(type,houseRoom);
+  for(const type of [rnd(100)<45?'scroll':'goodHerb','herb',...Array.from({length:rnd(3)},()=>rnd(2)?'goodHerb':'meteor')])place(type,houseRoom);
  }
  const ordinaryRooms=rooms.map((_,i)=>i).filter(i=>i&&i!==houseRoom);
  // Roll independently, then reserve a minimum of one supply room and two ordinary empty rooms.
@@ -336,7 +347,7 @@ function generate(f,d,fieldGear=[]){
  const enemyCount=normalEnemyCount(count,f,d);
  for(let room=1;room<count;room++)if(room!==houseRoom)spawn(room);
  for(let i=count-1-Number(houseRoom>=0);i<enemyCount;i++)spawn(undefined,false,houseRoom);
- const supplies=Object.keys(SUPPLIES).filter(id=>!['escape','potion','bread','feast','rotten','rareBread'].includes(id));
+ const supplies=Object.keys(SUPPLIES).filter(id=>!SUPPLIES[id].special&&!['escape','potion','bread','feast','rotten','rareBread'].includes(id));
  // Place provisions even on a sparse floor. Additional loot rooms contain one incidental find.
  const starterRoom=lootRooms[0],lastRoom=lootRooms[lootRooms.length-1];
  place(rnd(5)?'potion':'herb',starterRoom);
@@ -348,7 +359,7 @@ function generate(f,d,fieldGear=[]){
   if(f===3||f>3&&(f%5===3||rnd(100)<13))place('escape',lastRoom);
   if(f>=5&&rnd(100)<Math.min(65,10+f*2))place(rnd(2)?'greatHerb':'meteor',starterRoom);
  }
- if(bossFloor||rnd(100)<25)place('scroll',lastRoom);
+ if(bossFloor||rnd(100)<18)place('scroll',lastRoom);
  if(d>0&&rnd(100)<10)place('rotten',starterRoom);
  if(rnd(100)<5)place('rareBread',starterRoom);
  if(rnd(100)<8)place('pack',lastRoom);
@@ -448,7 +459,7 @@ function endGame(win){
   const count=S.fieldGear.length;
   const progress={cleared:[...new Set([...G.cleared,S.dungeon])],
    unlocked:Math.max(G.unlocked,Math.min(3,S.dungeon+1)),
-   scrolls:{weapon:G.scrolls.weapon+1,shield:G.scrolls.shield+1}};
+   scrolls:{weapon:G.scrolls.weapon+1,shield:G.scrolls.shield+1},forgeReady:true,stock:returnedSpecialSupplies()};
   if(!storeEquipment(progress)){
    modal('倉庫に保存できなかった','ブラウザの保存設定を確認して再試行してください。今回の装備はまだ手元にあります。',[
     {text:'保存を再試行',primary:true,action:()=>endGame(true)},{text:'迷宮へ戻る',action:render}
@@ -504,12 +515,16 @@ function incomingDamage(power,pierce=0){
  return Math.max(floor,Math.ceil(safePower*6/(6+armor)));
 }
 function enemyTurns(){
- let damage=0,effects=[],p=S.map.player;
+ let damage=0,effects=[],p=S.map.player,savedByTalisman=false;
  const limit=Math.max(1,Math.floor(S.maxHp*.85));
  function takeHit(power,pierce){
   if(byId(equipped('shield'))?.guard&&rnd(100)<15)return;
   const hit=Math.min(limit-damage,incomingDamage(power,pierce));
-  S.hp-=hit;damage+=hit;
+  damage+=hit;
+  if(hit>=S.hp&&S.bag.talisman){
+   spendItem('talisman');S.hp=1;savedByTalisman=true;
+   effects.push('星屑の護符が致命傷を防いだ！');
+  }else S.hp-=hit;
  }
  for(let e of S.map.enemies){
 if(S.hp<=0)break;
@@ -546,7 +561,7 @@ const next=firstStep(e,p,v=>{
   (distance(v,p)===0||(tile!=='exit'&&!FIXTURES.has(tile)&&distance(v,p)<=6));
 });
 if(next&&rnd(100)<(e.kind==='bat'?100:S.floor>=5?92:84))Object.assign(e,next);
-}return {damage,effects}}
+}return {damage,effects,savedByTalisman}}
 function spawnWanderingEnemy(roll=Math.random){
  const map=S.map;
  if(!map.visitedRooms)return;
@@ -600,7 +615,7 @@ function tick(msg){
  if(S.hp<=0){setStatus(msg);render();endGame(false);return}
  if(S.sleepImmune>0)S.sleepImmune--;const r=enemyTurns();if(S.guardPoison>0)S.guardPoison--;if(S.guardSleep>0)S.guardSleep--;if(r.damage)msg+=` 敵から${r.damage}ダメージ！`;
  if(r.effects.length)msg+=' '+r.effects.join(' ');
- if(S.turn%3===0&&S.hp>0&&S.hp<S.maxHp&&S.food>0&&!poisoned&&S.poison===0){S.hp++;msg+=' 自然回復でHP＋1。'}
+ if(!r.savedByTalisman&&S.turn%3===0&&S.hp>0&&S.hp<S.maxHp&&S.food>0&&!poisoned&&S.poison===0){S.hp++;msg+=' 自然回復でHP＋1。'}
  if(S.hp>0)spawnWanderingEnemy();
  setStatus(msg);render();if(S.hp<=0)endGame(false)
 }
@@ -759,6 +774,17 @@ function traceItem(dx,dy,range){
 function useItem(id){
  if(!S.bag[id]||S.ended)return;
  if(id==='escape'){confirmEscape();return}
+ if(id==='talisman'){setStatus(SUPPLIES.talisman.note);return}
+ if(id==='polish'){openPolish(true);return}
+ if(id==='starMap'){
+  if(S.map.charted){setStatus('この階にはすでに星図を使った。');return}
+  if(loseTurnToSleep())return;
+  spendItem(id);S.map.charted=true;
+  S.map.grid.forEach((_,position)=>S.map.seen.add(position));
+  tick('星図に部屋・通路・階段・宝箱を記録した。');
+  if(!S.ended)openExploredMap();
+  return;
+ }
  const item=SUPPLIES[id];
  if(item.effect){
   const [dx,dy]=S.facing;
@@ -792,7 +818,7 @@ function canTravel(x,y,dx,dy){
  return clearLine(x+dx,y+dy)&&(!dx||!dy||clearLine(x+dx,y)||clearLine(x,y+dy));
 }
 function throwItem(id,dx,dy){
- if(id==='escape'||!S.bag[id]||S.ended||loseTurnToSleep())return;
+ if(!canDiscardSupply(id)||!S.bag[id]||S.ended||loseTurnToSleep())return;
  if(!(dx||dy))return;
  const scroll=!!SUPPLIES[id].effect;
  S.facing=[dx,dy];
@@ -819,17 +845,17 @@ function chooseItemDirection(title,description,onPick,onBack){
 }
 function openItem(id){
  const item=SUPPLIES[id],back=()=>openItem(id);
- const actions=[{text:item.effect?'読む '+facingArrow():'使う',action:()=>useItem(id)}];
+ const actions=id==='talisman'?[]:[{text:item.effect?'読む '+facingArrow():'使う',action:()=>useItem(id)}];
  if(item.effect)actions.push({text:'読む向きを変える',action:()=>chooseItemDirection(
   '読む向き','方向を選ぶだけではターンを使いません。',(dx,dy)=>{S.facing=[dx,dy];render();back()},back
  )});
- if(id!=='escape')actions.push({text:'投げる方向を選ぶ',action:()=>chooseItemDirection('投げる方向',
+ if(canDiscardSupply(id))actions.push({text:'投げる方向を選ぶ',action:()=>chooseItemDirection('投げる方向',
   item.effect?'最大2マス。敵に当てると1ダメージ。':'最大5マス。投げると1ターン進む。',
   (dx,dy)=>throwItem(id,dx,dy),back
  )});
  if(canDiscardSupply(id))actions.push({text:'1個捨てる',action:()=>confirmDiscard(id)});
  actions.push({text:'持ち物に戻る',action:openBag});
- modal(item.name,id==='escape'?'無限ダンジョンから装備と消耗品を持ち帰れます。':id==='meteor'?'室内では同じ部屋の敵すべてに命中。通路では向き '+facingArrow()+' の2マス以内、最初の敵1体に効きます。':item.effect?'向き '+facingArrow()+' ／ 壁に遮られない2マス先まで、最初の敵1体に効きます。':'',actions);
+ modal(item.name,item.note||(id==='escape'?'無限ダンジョンから装備と消耗品を持ち帰れます。':id==='meteor'?'室内では同じ部屋の敵すべてに命中。通路では向き '+facingArrow()+' の2マス以内、最初の敵1体に効きます。':item.effect?'向き '+facingArrow()+' ／ 壁に遮られない2マス先まで、最初の敵1体に効きます。':''),actions);
 }
 function openBag(){
  if(S.ended||locked)return;
@@ -939,7 +965,7 @@ function confirmReturn(){
  if(!S||locked||S.ended||inEndless())return;
  modal('拠点へ帰還する？','今回の冒険を終え、拾った装備を倉庫に保管します。次の冒険は1階からです。',[
   {text:'帰還して保管する',primary:true,action:()=>{
-   if(!storeEquipment()){
+   if(!storeEquipment({forgeReady:earnedForgeUse(),stock:returnedSpecialSupplies()})){
     modal('倉庫に保存できなかった','拾った装備は手元にあります。ブラウザの保存設定を確認して再試行してください。',[
      {text:'帰還をやり直す',action:confirmReturn},{text:'迷宮へ戻る',action:render}
     ]);return;
@@ -974,7 +1000,7 @@ function openHome(){
  {text:atBase()?'⚒️ 星の工房で装備を強化':'📜 持ち込み・拾得装備を強化',primary:true,action:()=>openForge(!atBase())},
  {text:'🎒 装備倉庫を開く',action:()=>openGear(true)},
  {text:'🪙 売却する',action:openShop},
- ...(atBase()?[{text:'🛍️ 購入する',action:openBuy}]:[]),
+ ...(atBase()?[{text:'🛍️ 購入する',action:openBuy},{text:'🪙 小判を交換する',action:openCoinExchange}]:[]),
  {text:'🗺️ 迷宮を選んで出発',action:chooseDungeon},
  ...(S.ended?[]:[{text:'迷宮の途中に戻る',action:render},...(S.fieldGear.length?[{text:'拾った装備を持ち帰る',action:confirmReturn}]:[])])
  ]);
@@ -1080,11 +1106,70 @@ function confirmEscape(){
     const kept=count-Number(id==='escape');
     if(kept>0)stock[id]=(stock[id]||0)+kept;
    }
-   if(!storeEquipment({stock})){setStatus('保存に失敗しました。巻物と持ち物は手元にあります。');return}
+   if(!storeEquipment({stock,forgeReady:earnedForgeUse()})){setStatus('保存に失敗しました。巻物と持ち物は手元にあります。');return}
    S.bag={};S.ended=true;render();setStatus('装備と消耗品を持ち帰った！');openHome();
   }},
   {text:'使わない',action:()=>openItem('escape')}
  ]);
+}
+const COIN_PRICES={talisman:3,polish:2,starMap:1};
+function exchangeCoin(id){
+ const price=COIN_PRICES[id];
+ if(!atBase()||!price||G.trade.coin<price)return false;
+ const next={...G,trade:{...G.trade,coin:G.trade.coin-price},stock:{...G.stock,[id]:(G.stock[id]||0)+1}};
+ if(!saveGear(next))return false;
+ G=next;render();return true;
+}
+function openCoinExchange(){
+ const buttons=Object.entries(COIN_PRICES).map(([id,price])=>({
+  text:SUPPLIES[id].name+' ／ 小判'+price+'枚 ／ '+SUPPLIES[id].note,
+  disabled:G.trade.coin<price,
+  action:()=>{
+   modal('小判を交換する？',SUPPLIES[id].name+'を小判'+price+'枚で手に入れます。品は倉庫に入ります。',[
+    {text:'交換する',primary:true,action:()=>{
+     const ok=exchangeCoin(id);openCoinExchange();setStatus(ok?'交換品を倉庫に入れた。':'交換できなかった。小判は消費していない。');
+    }},
+    {text:'戻る',action:openCoinExchange}
+   ]);
+  }
+ }));
+ modal('🪙 小判交換','所持小判：'+G.trade.coin+'枚。交換品は出発時に持ち込めます。',[...buttons,{text:'拠点へ戻る',action:openHome}]);
+}
+function goldForgePrice(level){return 14+5*level+2*level*level}
+function paidEnhance(id,method,field){
+ const {item,level}=enhancementCost(id,field);
+ if(!item||level>=10)return 'この装備は強化できません。';
+ const stone=method==='polish',price=goldForgePrice(level);
+ if(stone?(field?!S.bag.polish:!G.stock.polish):field||!G.forgeReady||G.gold<price)return '素材・所持金・利用回数を確認してください。';
+ if(field&&loseTurnToSleep())return '眠っていて強化できませんでした。';
+ const next={...G},temporary=field&&S.fieldGear.includes(id);
+ if(!temporary)next.enhance={...G.enhance,[id]:level+1};
+ if(stone&&!field){
+  next.stock={...G.stock};if(--next.stock.polish===0)delete next.stock.polish;
+ }else if(!stone){next.gold-=price;next.forgeReady=false}
+ if(!saveGear(next))return '保存に失敗しました。装備も素材・所持金もそのままです。';
+ G=next;
+ if(temporary)S.fieldEnhance[id]=level+1;
+ if(stone&&field)spendItem('polish');
+ const result=labelGear(id)+'に強化しました。';
+ if(field)tick(result);else render();
+ return result;
+}
+function openPolish(field=false,method='polish',feedback=''){
+ if(field===atBase())return;
+ const gold=method==='gold';
+ const ids=field?[...Object.values(S.departure),...S.fieldGear]:G.owned;
+ const buttons=ids.filter(id=>['sword','shield'].includes(byId(id).slot)).map(id=>{
+  const level=upgrade(id),cost=gold?goldForgePrice(level)+'G':'研磨石1個';
+  const reason=level>=10?'上限＋10':gold?(!G.forgeReady?'残り0回':G.gold<goldForgePrice(level)?'所持金不足':''):(field?S.bag.polish:G.stock.polish)?'':'研磨石なし';
+  return {text:markedGear(id)+' ／ ＋'+level+' → ＋'+Math.min(10,level+1)+' ／ '+cost+(reason?' ／ '+reason:'')+' ／ '+originalGearStats(id),
+   disabled:!!reason,action:()=>modal('装備を強化する？',markedGear(id)+'を＋'+(level+1)+'にします。費用：'+cost+(field?'・1ターン':'')+(gold?' ／ 残り1回→0回':'')+'。',[
+    {text:'強化する',primary:true,action:()=>{const result=paidEnhance(id,method,field);if(!field)openPolish(false,method,result);else if(!S.ended&&!result.endsWith('に強化しました。'))setStatus(result)}},
+    {text:'戻る',action:()=>openPolish(field,method)}
+   ])};
+ });
+ buttons.push({text:'工房へ戻る',action:()=>openForge(field)});
+ modal(gold?'⚒️ ゴールドで強化':'💠 流星の研磨石',gold?'所持金：'+G.gold+'G ／ 残り'+Number(!!G.forgeReady)+'回。2階以上・20ターン以上の冒険から生還するか、迷宮を踏破すると利用できます。回数は最大1回です。'+(feedback?'<br>'+feedback:''):'強化上限は＋10。'+(feedback?'<br>'+feedback:''),buttons);
 }
 const SHOP={potion:8,bread:10,herb:18,feast:24,escape:80};
 function buyItem(id){
@@ -1145,6 +1230,8 @@ function openForge(field=false,message=''){
     ]);
    }};
  });
+ if(!field)buttons.unshift({text:'🪙 ゴールドで強化（残り'+Number(!!G.forgeReady)+'回）',action:()=>openPolish(false,'gold')});
+ if(field?S.bag.polish:G.stock.polish)buttons.unshift({text:'💠 流星の研磨石を使う',action:()=>openPolish(field)});
  buttons.push({text:field?'メニューに戻る':'拠点へ戻る',action:field?openMenu:openHome});
  modal(field?'📜 強化の巻物':'⚒️ 星の工房',
   '費用：0G ／ 素材：対応する巻物1枚 ／ 上限：＋10<br>武器は攻撃＋1、盾は防御＋1。強化できない場合は巻物を消費しません。<br>武器の巻物 '+G.scrolls.weapon+'枚 ／ 盾の巻物 '+G.scrolls.shield+'枚'+(field?'<br>迷宮内では1ターン。拾った装備の強化は倒れると装備と一緒に失われます。':'')+(message?'<br>'+message:''),buttons);
@@ -1161,13 +1248,14 @@ document.querySelectorAll('[data-dir]').forEach(button=>button.addEventListener(
 document.addEventListener('keydown',e=>{let v={ArrowUp:[0,-1],w:[0,-1],ArrowDown:[0,1],s:[0,1],ArrowLeft:[-1,0],a:[-1,0],ArrowRight:[1,0],d:[1,0]}[e.key];if(v){e.preventDefault();step(...v)}else if(e.key==='i'){e.preventDefault();openBag()}});
 function openExploredMap(){
  const map=S.map,p=key(map.player.x,map.player.y);
- modal('🗺️ 探索済みの地図','ミントは白、見つけた階段は金色です。',[{text:'メニューに戻る',action:openMenu}]);
+ modal('🗺️ 探索済みの地図','ミントは白、階段は金色です。'+(map.charted?' 星図で見つけた宝箱は桃色です。':''),[{text:'メニューに戻る',action:openMenu}]);
  const overview=document.createElement('div');overview.className='overview';
  overview.setAttribute('role','img');overview.setAttribute('aria-label','探索した床、壁、ミントの位置と階段');
  map.grid.forEach((wall,k)=>{
   const cell=document.createElement('span');
-  cell.className=k===p?'here':!map.seen.has(k)?'unseen':k===map.exit?'stairs':wall?'remembered-wall':'remembered-floor';
-  overview.appendChild(cell);
+  cell.className=k===p?'here':!map.seen.has(k)?'unseen':k===map.exit?'stairs':map.charted&&['gear','rareGear','vault'].includes(map.contents[k])?'chest':wall?'remembered-wall':'remembered-floor';
+  if(cell.className==='chest')cell.title='宝箱・宝物庫';
+ overview.appendChild(cell);
  });
  $('modalbody').appendChild(overview);
 }
